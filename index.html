@@ -441,7 +441,6 @@ function updateDashboard(data) {
   $("warning").className = "warning-text";
 }
 
-
 function refreshFreshness() {
   if (lastUpdateMs === null) {
     setConnection();
@@ -458,35 +457,6 @@ function refreshFreshness() {
   }
 }
 
-
-
-function refreshFreshness() {
-  if (lastUpdateMs === null) {
-    setState("freshState", "NO TIMESTAMP", "warn");
-    $("updated").textContent = "Waiting for the first timestamp from Firebase.";
-    setConnection();
-    return;
-  }
-
-  const age = Math.max(0, (Date.now() - lastUpdateMs) / 1000);
-  const fresh = age <= 5;
-  setState("freshState", fresh ? "RECENT" : "STALE", fresh ? "good" : "bad");
-  $("updated").textContent = `Last update: ${new Date(lastUpdateMs).toLocaleTimeString()} · ${formatAge(age)}`;
-  setConnection();
-
-  if (!fresh) {
-    $("modeDetail").textContent = "The dashboard has not received a recent database update. Displayed readings may be old.";
-  } else if (lastData) {
-    const vision = lastData.vision || {};
-    const mode = String(vision.mode || "").toLowerCase();
-    const warning = String(vision.warning || "").toLowerCase();
-    if (mode.includes("camera link lost") || warning.includes("no recent laptop update")) {
-      $("modeDetail").textContent = "Firebase is updating, but the ESP32 reports no recent camera update from the laptop.";
-    } else {
-      $("modeDetail").textContent = "Recent sensor and camera status received. SKYDOCK remains in HOLD mode.";
-    }
-  }
-}
 
 signInAnonymously(auth)
   .then(() => {
