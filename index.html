@@ -167,6 +167,48 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
   .value { font-size: 30px; }
   .card { padding: 16px; }
 }
+.camera-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.camera-metric {
+  padding: 14px;
+  border-radius: 11px;
+  background: var(--card-soft);
+}
+
+.camera-metric .value {
+  font-size: clamp(25px, 5vw, 36px);
+}
+
+.camera-note {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.camera-status {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.camera-status:last-child {
+  border-bottom: 0;
+}
+
+@media (max-width: 450px) {
+  .camera-grid {
+    grid-template-columns: 1fr;
+  }
+}
 </style>
 </head>
 <body>
@@ -188,70 +230,54 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
       Waiting for sensor data.
     </div>
   </section>
-  <section class="card">
+<section class="card">
   <div class="section-head">
-    <div class="label">Camera observations</div>
+    <div class="label">Top camera observations</div>
     <span id="cameraStatus" class="badge warn">WAITING</span>
   </div>
 
-  <div class="grid">
-    <div>
-      <div class="label">Top camera · X image offset</div>
-      <div class="value" id="offsetX">--</div>
-      <div class="unit">Uncalibrated image estimate</div>
+  <div class="camera-grid">
+    <div class="camera-metric">
+      <div class="label">Image X offset</div>
+      <div class="value" id="cameraX">--</div>
+      <div class="unit">Approximate image estimate</div>
     </div>
 
-    <div>
-      <div class="label">Top camera · Y image offset</div>
-      <div class="value" id="offsetY">--</div>
-      <div class="unit">Uncalibrated image estimate</div>
-    </div>
-  </div>
-
-  <div class="description">
-    <div class="label">Observed offset trend</div>
-    <div class="status-title" id="offsetTrend">WAITING FOR DATA</div>
-    <div class="status-sub">
-      Trend of the camera measurement over recent samples.
+    <div class="camera-metric">
+      <div class="label">Image Y offset</div>
+      <div class="value" id="cameraY">--</div>
+      <div class="unit">Approximate image estimate</div>
     </div>
   </div>
 
-  <div class="camera-row">
-    <div class="camera-main">
-      <div class="camera-name">Top camera · Marker 4</div>
-      <div class="camera-detail" id="topDetection">
-        Waiting for detection data.
-      </div>
-    </div>
-    <span id="topBadge" class="badge warn">WAITING</span>
+  <div class="camera-status">
+    <span>Marker 4 detection</span>
+    <span id="markerStatus" class="badge warn">WAITING</span>
   </div>
 
-  <div class="camera-row">
-    <div class="camera-main">
-      <div class="camera-name">Bottom camera · Marker 5</div>
-      <div class="camera-detail" id="bottomDetection">
-        Waiting for detection data.
-      </div>
-    </div>
-    <span id="bottomBadge" class="badge warn">WAITING</span>
+  <div class="camera-status">
+    <span>Detection method</span>
+    <strong id="detectionMethod">--</strong>
   </div>
 
-  <div class="camera-row">
-    <div class="camera-main">
-      <div class="camera-name">Bullseye reference</div>
-      <div class="camera-detail" id="padReference">
-        Waiting for reference data.
-      </div>
-    </div>
-    <span id="padBadge" class="badge warn">WAITING</span>
+  <div class="camera-status">
+    <span>Bullseye reference</span>
+    <span id="referenceStatus" class="badge warn">UNKNOWN</span>
   </div>
 
-  <div class="caution">
-    Camera offsets are approximate image measurements, not calibrated
-    physical distances. A tracked marker is not the same as a fresh
-    ArUco detection.
+  <div class="camera-status">
+    <span>Measurement trend</span>
+    <span id="trendStatus" class="badge warn">COLLECTING</span>
+  </div>
+
+  <div class="camera-note">
+    These are approximate camera-image measurements, not calibrated
+    physical distances. A tracked marker is not the same as a freshly
+    decoded marker. This panel provides observations only.
   </div>
 </section>
+
+  
 
   <section class="card">
     <div class="section-head">
@@ -296,7 +322,7 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
 
   <!-- Labels -->
   <g fill="#ffffff" font-size="11" font-family="Arial">
-    <text x="200" y="42" text-anchor="middle">NORTH / CABLE</text>
+    <text x="200" y="42" text-anchor="middle">NORTH</text>
     <text x="200" y="105" text-anchor="middle">CAMERA BARREL</text>
     <text x="200" y="295" text-anchor="middle">CAMERA BODY</text>
     <text x="200" y="345" text-anchor="middle">LANDING PAD</text>
@@ -394,6 +420,8 @@ let lastUpdateMs = null;
 let firebaseConnected = false;
 let listenerError = false;
 
+let offsetHistory = [];
+
 function setBadge(id, text, tone = "warn") {
   const element = $(id);
   element.textContent = text;
@@ -441,13 +469,95 @@ function getImagePosition(x, y) {
 
   return `In the camera image, marker 4 appears ${horizontal} and ${vertical} relative to the bullseye centre.`;
 }
+function updateCameraPanel(vision) {
+  const offset = vision.top_offset_mm;
 
+  const validOffset =
+    Array.isArray(offset) &&
+    offset.length >= 2 &&
+    Number.isFinite(offset[0]) &&
+    Number.isFinite(offset[1]);
 
+  // Marker detection
+  if (vision.top_found === true) {
+    setBadge("markerStatus", "DETECTED", "good");
+  } else {
+    setBadge("markerStatus", "NOT DETECTED", "bad");
+  }
+
+  // Detection method
+  const method = String(vision.top_detection_method || "Unknown");
+  $("detectionMethod").textContent = method;
+
+  // Bullseye reference
+  if (vision.pad_reference_locked === true) {
+    setBadge("referenceStatus", "LOCKED", "good");
+  } else {
+    setBadge("referenceStatus", "NOT LOCKED", "warn");
+  }
+
+  // Offset values
+  if (!validOffset || vision.top_found !== true) {
+    $("cameraX").textContent = "--";
+    $("cameraY").textContent = "--";
+
+    offsetHistory = [];
+
+    setBadge("cameraStatus", "NO MEASUREMENT", "warn");
+    setBadge("trendStatus", "UNAVAILABLE", "warn");
+    return;
+  }
+
+  const x = Number(offset[0]);
+  const y = Number(offset[1]);
+
+  $("cameraX").textContent = x.toFixed(1);
+  $("cameraY").textContent = y.toFixed(1);
+
+  setBadge("cameraStatus", "DATA RECEIVED", "good");
+
+  // Store the magnitude of recent measurements.
+  const magnitude = Math.sqrt(x * x + y * y);
+
+  offsetHistory.push(magnitude);
+
+  if (offsetHistory.length > 8) {
+    offsetHistory.shift();
+  }
+
+  // Wait until enough readings have arrived.
+  if (offsetHistory.length < 6) {
+    setBadge("trendStatus", "COLLECTING", "warn");
+    return;
+  }
+
+  const older = offsetHistory.slice(0, 3);
+  const recent = offsetHistory.slice(-3);
+
+  const average = values =>
+    values.reduce((sum, value) => sum + value, 0) / values.length;
+
+  const oldAverage = average(older);
+  const newAverage = average(recent);
+
+  const difference = newAverage - oldAverage;
+  const threshold = Math.max(1.5, oldAverage * 0.15);
+
+  if (difference > threshold) {
+    setBadge("trendStatus", "INCREASING", "warn");
+  } else if (difference < -threshold) {
+    setBadge("trendStatus", "DECREASING", "info");
+  } else {
+    setBadge("trendStatus", "STABLE", "good");
+  }
+}
 function updateDashboard(data) {
   lastData = data;
 
   // Height
-  const distance = Number(data.distance_cm);
+  const distance = data.distance_cm == null
+    ? NaN
+    : Number(data.distance_cm);
 
   $("height").textContent = Number.isFinite(distance)
     ? distance.toFixed(1)
@@ -458,7 +568,9 @@ function updateDashboard(data) {
     : "Height reading unavailable.";
 
   // Microlevers
-  const switches = Array.isArray(data.switches) ? data.switches : [];
+  const switches = Array.isArray(data.switches)
+    ? data.switches
+    : [];
 
   for (let i = 0; i < GPIO_PINS.length; i++) {
     const sw = switches.find(
@@ -471,7 +583,10 @@ function updateDashboard(data) {
       element.textContent = "UNKNOWN";
       element.className = "lever-state unknown";
     } else {
-      element.textContent = sw.pressed ? "PRESSED" : "NOT PRESSED";
+      element.textContent = sw.pressed
+        ? "PRESSED"
+        : "NOT PRESSED";
+
       element.className = "lever-state " +
         (sw.pressed ? "pressed" : "released");
     }
@@ -479,90 +594,7 @@ function updateDashboard(data) {
 
   // Camera observations
   const vision = data.vision || {};
-
-  const topOffset = vision.top_offset_mm;
-
-  if (
-    Array.isArray(topOffset) &&
-    topOffset.length >= 2 &&
-    Number.isFinite(Number(topOffset[0])) &&
-    Number.isFinite(Number(topOffset[1]))
-  ) {
-    $("offsetX").textContent =
-      `${Number(topOffset[0]).toFixed(1)} mm`;
-
-    $("offsetY").textContent =
-      `${Number(topOffset[1]).toFixed(1)} mm`;
-  } else {
-    $("offsetX").textContent = "--";
-    $("offsetY").textContent = "--";
-  }
-
-  // Trend
-  const trend = String(
-    vision.offset_trend || "NO VALID MEASUREMENT"
-  );
-
-  $("offsetTrend").textContent = trend;
-
-  // Top camera detection
-  const method = String(
-    vision.top_detection_method || "Unknown"
-  );
-
-  if (vision.top_found === true) {
-    $("topDetection").textContent =
-      `Detection method: ${method}`;
-
-    setBadge(
-      "topBadge",
-      vision.top_verified === true ? "DECODED" : "TRACKED / ESTIMATED",
-      vision.top_verified === true ? "good" : "warn"
-    );
-  } else {
-    $("topDetection").textContent =
-      "Marker 4 is not currently detected.";
-
-    setBadge("topBadge", "NOT DETECTED", "bad");
-  }
-
-  // Bottom camera detection
-  if (vision.bottom_found === true) {
-    $("bottomDetection").textContent =
-      "Marker 5 detected by the bottom camera.";
-
-    setBadge("bottomBadge", "DETECTED", "good");
-  } else {
-    $("bottomDetection").textContent =
-      "Marker 5 is not currently detected.";
-
-    setBadge("bottomBadge", "NOT DETECTED", "bad");
-  }
-
-  // Bullseye reference
-  if (vision.pad_reference_locked === true) {
-    $("padReference").textContent =
-      "The bullseye reference is locked for this session.";
-
-    setBadge("padBadge", "LOCKED", "good");
-  } else {
-    $("padReference").textContent =
-      "The bullseye reference is not locked.";
-
-    setBadge("padBadge", "NOT LOCKED", "warn");
-  }
-
-  // Overall camera status
-  const cameraReady =
-    vision.top_verified === true &&
-    vision.bottom_found === true &&
-    vision.pad_reference_locked === true;
-
-  setBadge(
-    "cameraStatus",
-    cameraReady ? "DETECTIONS AVAILABLE" : "CHECK DETECTIONS",
-    cameraReady ? "good" : "warn"
-  );
+  updateCameraPanel(vision);
 
   // System message
   const warning = String(vision.warning || "");
@@ -572,7 +604,6 @@ function updateDashboard(data) {
 
   $("warning").className = "warning-text";
 }
-
 function refreshFreshness() {
   if (lastUpdateMs === null) {
     setConnection();
@@ -589,23 +620,40 @@ function refreshFreshness() {
   }
 }
 
-
 signInAnonymously(auth)
   .then(() => {
     firebaseConnected = true;
     setConnection();
+
     onValue(ref(db, "skydock"), snapshot => {
       listenerError = false;
       firebaseConnected = true;
+
       const data = snapshot.val();
-      
+
       if (!data) {
+        offsetHistory = [];
+
+        $("cameraX").textContent = "--";
+        $("cameraY").textContent = "--";
+        $("detectionMethod").textContent = "--";
+
+        setBadge("cameraStatus", "WAITING", "warn");
+        setBadge("markerStatus", "WAITING", "warn");
+        setBadge("referenceStatus", "UNKNOWN", "warn");
+        setBadge("trendStatus", "COLLECTING", "warn");
+
         lastData = null;
         lastUpdateMs = null;
 
         $("height").textContent = "--";
-        $("heightMessage").textContent = "Waiting for sensor data.";
-        $("warning").textContent = "No data found in the skydock database node.";
+        $("heightMessage").textContent =
+          "Waiting for sensor data.";
+
+        $("warning").textContent =
+          "No data found in the skydock database node.";
+
+        $("warning").className = "warning-text";
 
         for (let i = 0; i < 4; i++) {
           $("s" + i).textContent = "UNKNOWN";
@@ -613,30 +661,49 @@ signInAnonymously(auth)
         }
 
         setConnection();
-    return;
-  }
+        return;
+      }
 
       updateDashboard(data);
-      const parsed = data.updated_at ? Date.parse(data.updated_at) : NaN;
-      lastUpdateMs = Number.isFinite(parsed) ? parsed : null;
+
+      const parsed = data.updated_at
+        ? Date.parse(data.updated_at)
+        : NaN;
+
+      lastUpdateMs = Number.isFinite(parsed)
+        ? parsed
+        : null;
+
       refreshFreshness();
+
     }, error => {
       console.error("Firebase database listener error:", error);
+
       listenerError = true;
       firebaseConnected = false;
-      setConnection();
+
       $("warning").textContent =
-  error.message || "The database listener failed.";
+        error.message || "The database listener failed.";
+
+      $("warning").className = "warning-text alert";
+
+      setConnection();
     });
   })
   .catch(error => {
     console.error("Firebase authentication error:", error);
+
     listenerError = true;
     firebaseConnected = false;
-   $("warning").textContent =
-  error.message || "Firebase sign-in failed.";
+
+    $("warning").textContent =
+      error.message || "Firebase sign-in failed.";
+
+    $("warning").className = "warning-text alert";
+
     setConnection();
   });
+
 
 setInterval(refreshFreshness, 1000);
 </script>
