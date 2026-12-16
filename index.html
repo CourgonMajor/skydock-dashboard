@@ -235,6 +235,15 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
     <div class="label">System health</div>
     <span class="badge warn" id="overallHealth">CHECKING</span>
   </div>
+  <div class="health-row">
+  <span>Top camera feed</span>
+  <span id="topCameraFreshness" class="status-badge">CHECKING</span>
+</div>
+
+<div class="health-row">
+  <span>Bottom camera feed</span>
+  <span id="bottomCameraFreshness" class="status-badge">CHECKING</span>
+</div>
 
   <div class="status-list">
     <div class="status-item">
@@ -629,9 +638,31 @@ function updateCameraPanel(vision) {
   } else {
     setBadge("trendStatus", "STABLE", "good");
   }
+  function updateCameraFreshness(vision) {
+  function updateStatus(id, age) {
+    const element = document.getElementById(id);
+
+    if (typeof age !== "number" || !Number.isFinite(age)) {
+      setBadge(id, "UNKNOWN", "neutral");
+      return;
+    }
+
+    if (age <= 1.5) {
+      setBadge(id, `FRESH (${age.toFixed(2)}s)`, "success");
+    } else {
+      setBadge(id, `STALE (${age.toFixed(2)}s)`, "danger");
+    }
+  }
+
+  updateStatus("topCameraFreshness", vision.top_frame_age);
+  updateStatus("bottomCameraFreshness", vision.bottom_frame_age);
+}
 }
 function updateSystemHealth(data) {
   const vision = data.vision || {};
+
+updateCameraPanel(vision);
+updateCameraFreshness(vision);
 
   // Top camera: marker 4
   if (typeof vision.top_found === "boolean") {
