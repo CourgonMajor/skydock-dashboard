@@ -209,6 +209,35 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
     grid-template-columns: 1fr;
   }
 }
+.technical-toggle {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px 18px;
+  margin: 5px 0 15px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 750;
+  letter-spacing: .5px;
+  cursor: pointer;
+}
+
+.technical-toggle:hover {
+  background: var(--card-soft);
+  color: var(--text);
+}
+
+#technicalArrow {
+  font-size: 19px;
+}
+
+#technicalDetails[hidden] {
+  display: none;
+}
 </style>
 </head>
 <body>
@@ -231,10 +260,17 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
     </div>
   </section>
   <section class="card">
+    <button id="technicalToggle" class="technical-toggle"
+          type="button" aria-expanded="false">
+    <span>Technical Details</span>
+    <span id="technicalArrow">＋</span>
+  </button>
+
+  <div id="technicalDetails" hidden>
+
+  <section class="card">
   <div class="section-head">
     <div class="label">System health</div>
-    <span class="badge warn" id="overallHealth">CHECKING</span>
-  </div>
   <div class="health-row">
   <span>Top camera feed</span>
   <span id="topCameraFreshness" class="status-badge">CHECKING</span>
@@ -277,6 +313,7 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
     They do not certify that the hardware is fully functional.
   </div>
 </section>
+</div>
 <section class="card">
   <div class="section-head">
     <div class="label">Top camera observations</div>
@@ -638,30 +675,28 @@ function updateCameraPanel(vision) {
   } else {
     setBadge("trendStatus", "STABLE", "good");
   }
-  function updateCameraFreshness(vision) {
+  
+}
+function updateCameraFreshness(vision) {
   function updateStatus(id, age) {
-    const element = document.getElementById(id);
-
     if (typeof age !== "number" || !Number.isFinite(age)) {
-      setBadge(id, "UNKNOWN", "neutral");
+      setBadge(id, "UNKNOWN", "warn");
       return;
     }
 
     if (age <= 1.5) {
-      setBadge(id, `FRESH (${age.toFixed(2)}s)`, "success");
+      setBadge(id, `FRESH (${age.toFixed(2)}s)`, "good");
     } else {
-      setBadge(id, `STALE (${age.toFixed(2)}s)`, "danger");
+      setBadge(id, `STALE (${age.toFixed(2)}s)`, "bad");
     }
   }
 
   updateStatus("topCameraFreshness", vision.top_frame_age);
   updateStatus("bottomCameraFreshness", vision.bottom_frame_age);
 }
-}
 function updateSystemHealth(data) {
   const vision = data.vision || {};
 
-updateCameraPanel(vision);
 updateCameraFreshness(vision);
 
   // Top camera: marker 4
@@ -882,7 +917,21 @@ setHealth("overallHealth", "NO DATA", "warn");
 
     setConnection();
   });
+const technicalToggle = $("technicalToggle");
+const technicalDetails = $("technicalDetails");
 
+technicalToggle.addEventListener("click", () => {
+  const isOpening = technicalDetails.hidden;
+
+  technicalDetails.hidden = !isOpening;
+
+  technicalToggle.setAttribute(
+    "aria-expanded",
+    String(isOpening)
+  );
+
+  $("technicalArrow").textContent = isOpening ? "－" : "＋";
+});
 
 setInterval(refreshFreshness, 1000);
 </script>
