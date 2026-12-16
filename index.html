@@ -230,6 +230,44 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
       Waiting for sensor data.
     </div>
   </section>
+  <section class="card">
+  <div class="section-head">
+    <div class="label">System health</div>
+    <span class="badge warn" id="overallHealth">CHECKING</span>
+  </div>
+
+  <div class="status-list">
+    <div class="status-item">
+      <span class="status-name">Top camera · Marker 4</span>
+      <span id="healthTop" class="badge warn">UNKNOWN</span>
+    </div>
+
+    <div class="status-item">
+      <span class="status-name">Bottom camera · Marker 5</span>
+      <span id="healthBottom" class="badge warn">UNKNOWN</span>
+    </div>
+
+    <div class="status-item">
+      <span class="status-name">Ultrasonic sensor</span>
+      <span id="healthUltrasonic" class="badge warn">UNKNOWN</span>
+    </div>
+
+    <div class="status-item">
+      <span class="status-name">Microlevers</span>
+      <span id="healthLevers" class="badge warn">UNKNOWN</span>
+    </div>
+
+    <div class="status-item">
+      <span class="status-name">Firebase updates</span>
+      <span id="healthFirebase" class="badge warn">UNKNOWN</span>
+    </div>
+  </div>
+
+  <div class="camera-note">
+    These indicators report data availability and detection status.
+    They do not certify that the hardware is fully functional.
+  </div>
+</section>
 <section class="card">
   <div class="section-head">
     <div class="label">Top camera observations</div>
@@ -428,22 +466,63 @@ function setBadge(id, text, tone = "warn") {
   element.className = `badge ${tone}`;
 }
 
+function setHealth(id, text, tone = "warn") {
+  setBadge(id, text, tone);
+}
+
 function setConnection() {
   if (listenerError) {
     setBadge("connection", "DATABASE ERROR", "bad");
+    setHealth("healthFirebase", "ERROR", "bad");
+    setHealth("overallHealth", "CHECK", "warn");
     return;
   }
+
   if (!firebaseConnected) {
     setBadge("connection", "DISCONNECTED", "bad");
+    setHealth("healthFirebase", "OFFLINE", "bad");
+    setHealth("overallHealth", "CHECK", "warn");
     return;
   }
+
   if (lastUpdateMs === null) {
     setBadge("connection", "CONNECTED · NO TIMESTAMP", "warn");
+    setHealth("healthFirebase", "UNKNOWN", "warn");
+    setHealth("overallHealth", "CHECK", "warn");
     return;
   }
+
   const age = (Date.now() - lastUpdateMs) / 1000;
-  if (age <= 5) setBadge("connection", "LIVE DATA", "good");
-  else setBadge("connection", "DATA STALE", "bad");
+
+  if (age <= 5) {
+    setBadge("connection", "LIVE DATA", "good");
+    setHealth("healthFirebase", "OK", "good");
+  } else {
+    setBadge("connection", "DATA STALE", "bad");
+    setHealth("healthFirebase", "STALE", "bad");
+  }
+
+  updateOverallHealth();
+}
+
+function updateOverallHealth() {
+  const ids = [
+    "healthTop",
+    "healthBottom",
+    "healthUltrasonic",
+    "healthLevers",
+    "healthFirebase"
+  ];
+
+  const states = ids.map(id => $(id).textContent);
+
+  if (states.every(state => state === "OK")) {
+    setHealth("overallHealth", "ALL REPORTING", "good");
+  } else if (states.includes("UNKNOWN")) {
+    setHealth("overallHealth", "INCOMPLETE", "warn");
+  } else {
+    setHealth("overallHealth", "CHECK REQUIRED", "warn");
+  }
 }
 
 function setState(id, text, tone) {
@@ -551,8 +630,68 @@ function updateCameraPanel(vision) {
     setBadge("trendStatus", "STABLE", "good");
   }
 }
+function updateSystemHealth(data) {
+  const vision = data.vision || {};
+
+  // Top camera: marker 4
+  if (typeof vision.top_found === "boolean") {
+    setHealth(
+      "healthTop",
+      vision.top_found ? "DETECTED" : "NOT DETECTED",
+      vision.top_found ? "good" : "warn"
+    );
+  } else {
+    setHealth("healthTop", "UNKNOWN", "warn");
+  }
+
+  // Bottom camera: marker 5
+  if (typeof vision.bottom_found === "boolean") {
+    setHealth(
+      "healthBottom",
+      vision.bottom_found ? "DETECTED" : "NOT DETECTED",
+      vision.bottom_found ? "good" : "warn"
+    );
+  } else {
+    setHealth("healthBottom", "UNKNOWN", "warn");
+  }
+
+  // Ultrasonic sensor
+  const distance = Number(data.distance_cm);
+
+  if (
+    data.distance_cm !== null &&
+    data.distance_cm !== undefined &&
+    Number.isFinite(distance) &&
+    distance > 0
+  ) {
+    setHealth("healthUltrasonic", "READING OK", "good");
+  } else {
+    setHealth("healthUltrasonic", "CHECK READING", "warn");
+  }
+
+  // Four microlevers
+  const switches = Array.isArray(data.switches)
+    ? data.switches
+    : [];
+
+  const validSwitches = GPIO_PINS.every(pin =>
+    switches.some(item =>
+      Number(item.gpio) === pin &&
+      typeof item.pressed === "boolean"
+    )
+  );
+
+  setHealth(
+    "healthLevers",
+    validSwitches ? "4 STATES RECEIVED" : "INCOMPLETE",
+    validSwitches ? "good" : "warn"
+  );
+
+  updateOverallHealth();
+}
 function updateDashboard(data) {
   lastData = data;
+  updateSystemHealth(data);
 
   // Height
   const distance = data.distance_cm == null
@@ -632,6 +771,15 @@ signInAnonymously(auth)
       const data = snapshot.val();
 
       if (!data) {
+        [
+  "healthTop",
+  "healthBottom",
+  "healthUltrasonic",
+  "healthLevers",
+  "healthFirebase"
+].forEach(id => setHealth(id, "UNKNOWN", "warn"));
+
+setHealth("overallHealth", "NO DATA", "warn");
         offsetHistory = [];
 
         $("cameraX").textContent = "--";
