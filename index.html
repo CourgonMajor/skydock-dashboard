@@ -531,11 +531,11 @@ let touchdownSamples = [];           // Stores recent { t, h, x, y }
 let landedSinceMs = null;
 // Tune using the "Latest" magnitude in Technical Details -> Camera measurement history
 const DIRECTION_SCALE = {
-  centred: 15,
-  step1: 45,
-  step2: 80,
-  step3: 115,
-  step4: 150
+  centred: 10,   // slightly above your 6.3 reading so it locks as CENTRED
+  step1: 45,     // Tiny offset
+  step2: 80,     // Small offset
+  step3: 115,    // Moderate offset
+  step4: 150     // Edge of the 300 mm pad
 };
 
 // Tune based on how wide the PVC pole/camera appears in Marker 5's view
@@ -862,9 +862,9 @@ function setAction(badgeText, tone, title, detail) {
   $("actionDetail").textContent = detail;
 }
 // Tune these after looking at the live values printed on the card
-const LANDED_HEIGHT_MAX_CM = 15;     // Raise this if your resting height is > 10 cm
-const HEIGHT_STABLE_TOL_CM = 2.5;    // HC-SR04 often jitters 1–2 cm even when still
-const TOP_STABLE_TOL_MM = 12.0;      // Marker 4 optical/ArUco jitter floor
+const LANDED_HEIGHT_MAX_CM = 4.0;    // Resting was 2.6 cm; +1.4 cm buffer so it always triggers
+const HEIGHT_STABLE_TOL_CM = 2.5;
+const TOP_STABLE_TOL_MM = 12.0;
 const LANDED_HOLD_MS = 2000;
 
 function checkSensorTouchdown(data, heightCm) {
