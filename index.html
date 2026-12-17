@@ -731,6 +731,15 @@ let firebaseConnected = false;
 let listenerError = false;
 
 let offsetHistory = [];
+// Tune these 5 values using the "Latest" magnitude shown under Camera measurement history
+// when holding the drone at each ring on your landing pad.
+const DIRECTION_SCALE = {
+  centred: 15,  // Level 0: dead-zone around the bullseye centre
+  step1: 45,    // Level 1: Tiny
+  step2: 80,    // Level 2: Small (e.g. inner ring)
+  step3: 115,   // Level 3: Moderate (e.g. black ring)
+  step4: 150    // Level 4: Large (e.g. outer ring; above this = Level 5)
+};
 
 function setBadge(id, text, tone = "warn") {
   const element = $(id);
@@ -824,29 +833,39 @@ function getImagePosition(x, y) {
 function renderMeasurementChart() {
   const line = $("measurementLine");
   const summary = $("measurementSummary");
+  if (!line || !summary) return;
 
   if (offsetHistory.length === 0) {
     line.setAttribute("points", "");
-    summary.textContent =
-      "Waiting for camera measurements.";
+    summary.textContent = "Waiting for camera measurements.";
     return;
   }
 
-  const maximum = Math.max(...offsetHistory, 1) * 1.15;
+  const maxVal = Math.max(...offsetHistory);
+  const minVal = Math.min(...offsetHistory);
+  // Use at least a 10-unit span so small movements stay visible without exaggerating noise.
+  const chartMax = Math.max(maxVal * 1.15, 10);
 
   const points = offsetHistory.map((value, index) => {
-    const x = 10 + (index / Math.max(1, offsetHistory.length - 1)) * 300;
-    const y = 90 - (value / maximum) * 75;
-
-    return `${x},${y}`;
+    const x =
+      offsetHistory.length === 1
+        ? 160
+        : 10 + (index / (offsetHistory.length - 1)) * 300;
+    const y = 90 - (value / chartMax) * 75;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
 
-  line.setAttribute("points", points.join(" "));
+  // Duplicate single point slightly so a 1-reading stroke is still visible.
+  line.setAttribute(
+    "points",
+    offsetHistory.length === 1
+      ? `${points[0]} 160.5,${points[0].split(",")[1]}`
+      : points.join(" ")
+  );
 
   const latest = offsetHistory[offsetHistory.length - 1];
-
   summary.textContent =
-    `Latest reported magnitude: ${latest.toFixed(1)} (approximate image estimate).`;
+    `Latest: ${latest.toFixed(1)} · Range: ${minVal.toFixed(1)}–${maxVal.toFixed(1)} (${offsetHistory.length} readings, approx. image units)`;
 }
 function setGuidanceSteps(level) {
   const toneClass =
@@ -904,6 +923,7 @@ function updatePadDiagram(visible, x = 0, y = 0, tone = "info") {
   marker.style.display = "inline";
 }
 function updateGuidanceCard(vision, validOffset, x, y) {
+  
   const topFresh =
     typeof vision.top_frame_age === "number" &&
     Number.isFinite(vision.top_frame_age) &&
@@ -942,7 +962,7 @@ function updateGuidanceCard(vision, validOffset, x, y) {
   // Relative thresholds based on approximate image-offset magnitude (not physical distance).
 // Relative thresholds aligned to approximate bullseye ring radii
   // (inner white ~80, black ring ~115, outer white ~150; uncalibrated image units).
-  const axisThreshold = 15;
+const axisThreshold = DIRECTION_SCALE.centred;
   const magnitude = Math.hypot(x, y);
 
   let ew = "Centred";
@@ -964,16 +984,16 @@ function updateGuidanceCard(vision, validOffset, x, y) {
       : `${ns}-${ew}`;
 
   // 5-step relative magnitude bar (0 = centred, 5 = outside bullseye).
-  const level =
-    magnitude <= axisThreshold
+const level =
+    magnitude <= DIRECTION_SCALE.centred
       ? 0
-      : magnitude <= 45
+      : magnitude <= DIRECTION_SCALE.step1
       ? 1
-      : magnitude <= 80
+      : magnitude <= DIRECTION_SCALE.step2
       ? 2
-      : magnitude <= 115
+      : magnitude <= DIRECTION_SCALE.step3
       ? 3
-      : magnitude <= 150
+      : magnitude <= DIRECTION_SCALE.step4
       ? 4
       : 5;
   const levelNames = ["Centred", "Tiny", "Small", "Moderate", "Large", "Very large"];
@@ -1041,9 +1061,7 @@ function updateCameraPanel(vision) {
   if (!validOffset || vision.top_found !== true) {
     $("cameraX").textContent = "--";
     $("cameraY").textContent = "--";
-
-        offsetHistory = [];
-    renderMeasurementChart();
+renderMeasurementChart();
 
     setBadge("cameraStatus", "NO MEASUREMENT", "warn");
     setBadge("trendStatus", "UNAVAILABLE", "warn");
@@ -1063,7 +1081,7 @@ function updateCameraPanel(vision) {
   const magnitude = Math.sqrt(x * x + y * y);
 
   offsetHistory.push(magnitude);
-if (offsetHistory.length > 8) {
+if (offsetHistory.length > 25) {
     offsetHistory.shift();
   }
   renderMeasurementChart();
