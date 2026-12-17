@@ -270,36 +270,30 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
     <div id="heightMessage" class="caution">
       Waiting for sensor data.
     </div>
-  </section>
+  </section> 
   <section class="card">
   <div class="section-head">
-    <div class="label">Top camera observations</div>
-    <span id="cameraStatus" class="badge warn">WAITING</span>
+    <div class="label">Raw camera measurements</div>
+    <span class="badge info">TECHNICAL DATA</span>
   </div>
 
-  <div class="camera-status">
-    <span>Marker 4 detection</span>
-    <span id="markerStatus" class="badge warn">WAITING</span>
-  </div>
+  <div class="camera-grid">
+    <div class="camera-metric">
+      <div class="label">Image X offset</div>
+      <div class="value" id="cameraX">--</div>
+      <div class="unit">Approximate image estimate</div>
+    </div>
 
-  <div class="camera-status">
-    <span>Detection method</span>
-    <strong id="detectionMethod">--</strong>
-  </div>
-
-  <div class="camera-status">
-    <span>Bullseye reference</span>
-    <span id="referenceStatus" class="badge warn">UNKNOWN</span>
-  </div>
-
-  <div class="camera-status">
-    <span>Measurement trend</span>
-    <span id="trendStatus" class="badge warn">COLLECTING</span>
+    <div class="camera-metric">
+      <div class="label">Image Y offset</div>
+      <div class="value" id="cameraY">--</div>
+      <div class="unit">Approximate image estimate</div>
+    </div>
   </div>
 
   <div class="camera-note">
-    Camera detection and measurement status. These are monitoring
-    observations, not calibrated landing-position guidance.
+    These are approximate camera-image measurements, not calibrated
+    physical distances. They are technical observations only.
   </div>
 </section>
   <section class="card">
@@ -386,32 +380,38 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
     do not represent calibrated landing-position measurements. aaa
   </div>
 </section>
+
 <section class="card">
   <div class="section-head">
-    <div class="label">Raw camera measurements</div>
-    <span class="badge info">TECHNICAL DATA</span>
+    <div class="label">Top camera observations</div>
+    <span id="cameraStatus" class="badge warn">WAITING</span>
   </div>
 
-  <div class="camera-grid">
-    <div class="camera-metric">
-      <div class="label">Image X offset</div>
-      <div class="value" id="cameraX">--</div>
-      <div class="unit">Approximate image estimate</div>
-    </div>
+  <div class="camera-status">
+    <span>Marker 4 detection</span>
+    <span id="markerStatus" class="badge warn">WAITING</span>
+  </div>
 
-    <div class="camera-metric">
-      <div class="label">Image Y offset</div>
-      <div class="value" id="cameraY">--</div>
-      <div class="unit">Approximate image estimate</div>
-    </div>
+  <div class="camera-status">
+    <span>Detection method</span>
+    <strong id="detectionMethod">--</strong>
+  </div>
+
+  <div class="camera-status">
+    <span>Bullseye reference</span>
+    <span id="referenceStatus" class="badge warn">UNKNOWN</span>
+  </div>
+
+  <div class="camera-status">
+    <span>Measurement trend</span>
+    <span id="trendStatus" class="badge warn">COLLECTING</span>
   </div>
 
   <div class="camera-note">
-    These are approximate camera-image measurements, not calibrated
-    physical distances. They are technical observations only.
+    Camera detection and measurement status. These are monitoring
+    observations, not calibrated landing-position guidance.
   </div>
 </section>
-
 <!-- Measurement history: technical details only -->
 <section class="card">
   <div class="section-head">
