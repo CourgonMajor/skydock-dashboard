@@ -1170,7 +1170,7 @@ $("technicalToggle").addEventListener("click", () => {
 });
 setInterval(async () => {
   try {
-    const res = await fetch("http://localhost:8765/data");
+    const res = await fetch("http://10.118.50.200:8765/data");
     if (!res.ok) return;
     const data = await res.json();
     listenerError = false;
