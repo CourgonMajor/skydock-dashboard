@@ -558,6 +558,41 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
     observations, not calibrated landing-position guidance.
   </div>
 </section>
+<section class="card">
+  <div class="section-head">
+    <div class="label">Bottom camera · Marker 5</div>
+    <span id="bottomCameraStatus" class="badge warn">WAITING</span>
+  </div>
+
+  <div class="camera-status">
+    <span>Marker 5 detection</span>
+    <span id="bottomMarkerStatus" class="badge warn">WAITING</span>
+  </div>
+
+  <div class="camera-status">
+    <span>Feed freshness</span>
+    <span id="bottomFeedState" class="badge warn">UNKNOWN</span>
+  </div>
+
+  <div class="camera-status">
+    <span>Last seen</span>
+    <strong id="bottomLastSeen">Never</strong>
+  </div>
+
+  <div class="camera-status">
+    <span>Detection rate (last 20)</span>
+    <strong id="bottomDetectRate">--</strong>
+  </div>
+
+  <div class="camera-status">
+    <span>Bottom camera diagnostic</span>
+    <strong id="bottomDiagnostic" style="text-align:right;font-size:12px;">Waiting for data</strong>
+  </div>
+
+  <div class="camera-note" id="bottomPayloadCheck" style="font-family:monospace;font-size:11px;word-break:break-word;">
+    Bottom camera fields received: none
+  </div>
+</section>
 <!-- Measurement history: technical details only -->
 <section class="card">
   <div class="section-head">
@@ -751,6 +786,8 @@ let listenerError = false;
 let offsetHistory = [];
 let lastValidTopOffset = null;
 let lastValidTopTime = null;
+let bottomLastSeenTime = null;
+let bottomHistory = []; // tracks recent true/false detection states (max 20)
 // Tune these 5 values using the "Latest" magnitude shown under Camera measurement history
 // when holding the drone at each ring on your landing pad.
 const DIRECTION_SCALE = {
@@ -1192,6 +1229,91 @@ function updateCameraPanel(vision) {
     setBadge("trendStatus", "STABLE", "good");
   }
 }
+function diagnoseBottomCamera(vision, fresh) {
+  const bottomKeys = Object.keys(vision).filter(k => k.startsWith("bottom_"));
+  if (bottomKeys.length === 0) {
+    return "No bottom_* fields received from Firebase (camera may not be publishing).";
+  }
+  if (typeof vision.bottom_frame_age !== "number" || !Number.isFinite(vision.bottom_frame_age)) {
+    return "Bottom camera frame age missing — feed may not be running.";
+  }
+  if (!fresh) {
+    return `Bottom camera frame is stale (${vision.bottom_frame_age.toFixed(2)}s old).`;
+  }
+  if (vision.bottom_found === true) {
+    return "Bottom camera is live and sees Marker 5 (ready for final-approach confirmation).";
+  }
+  if (vision.bottom_found === false) {
+    return "Bottom camera is live, but Marker 5 is not currently in view.";
+  }
+  return "Bottom camera is live, waiting for Marker 5 status.";
+}
+
+function updateBottomCameraPanel(vision) {
+  const safeVision = vision && typeof vision === "object" ? vision : {};
+  const bottomKeys = Object.keys(safeVision).filter(k => k.startsWith("bottom_"));
+
+  const payloadEl = $("bottomPayloadCheck");
+  if (payloadEl) {
+    payloadEl.textContent = bottomKeys.length
+      ? `Bottom camera fields received: ${bottomKeys.join(", ")}`
+      : "Bottom camera fields received: none";
+  }
+
+  const age = safeVision.bottom_frame_age;
+  const fresh = typeof age === "number" && Number.isFinite(age) && age <= 1.5;
+
+  if (fresh) {
+    setBadge("bottomFeedState", `FRESH (${age.toFixed(2)}s)`, "good");
+  } else if (typeof age === "number" && Number.isFinite(age)) {
+    setBadge("bottomFeedState", `STALE (${age.toFixed(2)}s)`, "bad");
+  } else {
+    setBadge("bottomFeedState", "UNKNOWN", "warn");
+  }
+
+  if (safeVision.bottom_found === true) {
+    setBadge("bottomMarkerStatus", "DETECTED", "good");
+    setBadge("bottomCameraStatus", fresh ? "LOCKED ON M5" : "STALE M5", fresh ? "good" : "warn");
+    bottomLastSeenTime = Date.now();
+  } else if (safeVision.bottom_found === false) {
+    setBadge("bottomMarkerStatus", "NOT DETECTED", "bad");
+    setBadge("bottomCameraStatus", fresh ? "SEARCHING" : "STALE", fresh ? "warn" : "bad");
+  } else {
+    setBadge("bottomMarkerStatus", "NO DATA", "warn");
+    setBadge("bottomCameraStatus", "NO DATA", "warn");
+  }
+
+  if (typeof safeVision.bottom_found === "boolean") {
+    bottomHistory.push(safeVision.bottom_found);
+    if (bottomHistory.length > 20) bottomHistory.shift();
+  }
+
+  const rateEl = $("bottomDetectRate");
+  if (rateEl) {
+    if (bottomHistory.length === 0) {
+      rateEl.textContent = "--";
+    } else {
+      const hits = bottomHistory.filter(Boolean).length;
+      const pct = Math.round((hits / bottomHistory.length) * 100);
+      rateEl.textContent = `${pct}% (${hits}/${bottomHistory.length})`;
+    }
+  }
+
+  const lastSeenEl = $("bottomLastSeen");
+  if (lastSeenEl) {
+    if (!bottomLastSeenTime) {
+      lastSeenEl.textContent = "Never";
+    } else {
+      const secsAgo = Math.floor((Date.now() - bottomLastSeenTime) / 1000);
+      lastSeenEl.textContent = secsAgo <= 1 ? "Just now" : `${secsAgo}s ago`;
+    }
+  }
+
+  const diagEl = $("bottomDiagnostic");
+  if (diagEl) {
+    diagEl.textContent = diagnoseBottomCamera(safeVision, fresh);
+  }
+}
 function updateCameraFreshness(vision) {
   function updateStatus(id, age) {
     if (typeof age !== "number" || !Number.isFinite(age)) {
@@ -1348,9 +1470,10 @@ function updateDashboard(data) {
     }
   }
 
-  // Camera observations
+// Camera observations
   const vision = data.vision || {};
   updateCameraPanel(vision);
+  updateBottomCameraPanel(vision);
 
   // System message
   const warning = String(vision.warning || "");
