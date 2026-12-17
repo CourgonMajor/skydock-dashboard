@@ -1393,13 +1393,30 @@ function updateLandingAction(data) {
     return;
   }
 
-  // 4. Marker 5 visible, check how centered it is (tune 80 px to your camera view)
-  if (pxDist !== null && pxDist > 80) {
+// 4. Keep clear of the horizontal pole running across the center (Y ≈ 0)
+  // Tune POLE_HALF_BAND_PX based on how wide the pole/camera looks in the image
+  const POLE_HALF_BAND_PX = 90;
+  const targetOffsetY = hasOffset ? Math.abs(offset[1]) : null;
+
+  if (targetOffsetY !== null && targetOffsetY < POLE_HALF_BAND_PX) {
+    // Tell the user to shift north/south off the pole line before going down
+    const moveDir = offset[1] >= 0 ? "South" : "North";
+    setAction(
+      "POLE ZONE",
+      "bad",
+      `Move ${moveDir} — clear of pole`,
+      `Directly over the pole/camera axis (Y offset ${offset[1].toFixed(0)} px). Shift off the pole before descending.`
+    );
+    return;
+  }
+
+  // Also check horizontal centering so it doesn't drift off the pad edge
+  if (hasOffset && Math.abs(offset[0]) > 100) {
     setAction(
       "ADJUST",
       "warn",
-      "Hold height & center over Marker 5",
-      `Marker 5 is visible but ${pxDist.toFixed(0)} px off-center. Center it before going lower.`
+      "Hold height & center left/right",
+      `Marker 5 is ${Math.abs(offset[0]).toFixed(0)} px off-center horizontally. Center it before descending.`
     );
     return;
   }
