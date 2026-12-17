@@ -619,7 +619,13 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
   <circle cx="200" cy="272" r="9"
           fill="#111820" stroke="#aab2bd" stroke-width="2"/>
 
-
+<!-- Live drone position indicator (relative image estimate only) -->
+  <g id="droneMarker" style="display:none;">
+    <circle id="droneMarkerRing" cx="200" cy="195" r="14"
+            fill="rgba(140,200,255,0.20)" stroke="#8cc8ff" stroke-width="2"/>
+    <circle id="droneMarkerDot" cx="200" cy="195" r="6"
+            fill="#8cc8ff" stroke="#101820" stroke-width="2"/>
+  </g>
   <!-- Labels -->
   <g fill="#ffffff" font-size="11" font-family="Arial">
     <text x="200" y="42" text-anchor="middle">NORTH</text>
@@ -645,6 +651,10 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
       <div class="legend-item">
         <span class="legend-dot" style="background:#70e0a0"></span>
         Target centre
+        <div class="legend-item">
+        <span class="legend-dot" style="background:#8cc8ff;border-radius:50%"></span>
+        Drone marker (approx.)
+      </div>
       </div>
     </div>
 
@@ -856,8 +866,43 @@ function resetGuidanceCard(badgeText, tone, directionText, message) {
   $("guidanceNS").textContent = "--";
   $("guidanceMessage").textContent = message;
   setGuidanceSteps(0);
+  updatePadDiagram(false);
 }
+function updatePadDiagram(visible, x = 0, y = 0, tone = "info") {
+  const marker = $("droneMarker");
+  const dot = $("droneMarkerDot");
+  const ring = $("droneMarkerRing");
+  if (!marker || !dot || !ring) return;
 
+  if (!visible || !Number.isFinite(x) || !Number.isFinite(y)) {
+    marker.style.display = "none";
+    return;
+  }
+
+  // Centre of the bullseye in the SVG is (200, 195); outer circle radius is 65.
+  // Scale relative to the 150 mm nominal pad radius and clamp inside the pad.
+  const scale = 65 / 150;
+  const px = Math.min(360, Math.max(40, 200 + x * scale));
+  const py = Math.min(355, Math.max(35, 195 + y * scale));
+
+  const colours = {
+    good: { fill: "#70e0a0", ring: "rgba(112,224,160,0.22)" },
+    warn: { fill: "#ffd166", ring: "rgba(255,209,102,0.22)" },
+    info: { fill: "#8cc8ff", ring: "rgba(140,200,255,0.22)" }
+  };
+  const chosen = colours[tone] || colours.info;
+
+  dot.setAttribute("cx", px.toFixed(1));
+  dot.setAttribute("cy", py.toFixed(1));
+  dot.setAttribute("fill", chosen.fill);
+
+  ring.setAttribute("cx", px.toFixed(1));
+  ring.setAttribute("cy", py.toFixed(1));
+  ring.setAttribute("stroke", chosen.fill);
+  ring.setAttribute("fill", chosen.ring);
+
+  marker.style.display = "inline";
+}
 function updateGuidanceCard(vision, validOffset, x, y) {
   const topFresh =
     typeof vision.top_frame_age === "number" &&
@@ -945,18 +990,22 @@ function updateGuidanceCard(vision, validOffset, x, y) {
     setBadge("guidanceBadge", "UNCERTAIN", "warn");
     $("guidanceMessage").textContent =
       "Marker 4 is optically tracked (not ArUco-decoded). Treat direction as uncertain.";
+    updatePadDiagram(true, x, y, "warn");
   } else if (spread > 15) {
     setBadge("guidanceBadge", "UNSTABLE", "warn");
     $("guidanceMessage").textContent =
       "Recent readings are fluctuating. Wait for a steadier visual reading.";
+    updatePadDiagram(true, x, y, "warn");
   } else if (level === 0) {
     setBadge("guidanceBadge", "CENTRED", "good");
     $("guidanceMessage").textContent =
       "Marker 4 appears close to the bullseye centre in the image.";
+    updatePadDiagram(true, x, y, "good");
   } else {
     setBadge("guidanceBadge", "VISUAL OFFSET", "info");
     $("guidanceMessage").textContent =
       `Marker 4 appears ${compass.toLowerCase()} of centre (relative level ${level}/5).`;
+    updatePadDiagram(true, x, y, "info");
   }
 }
 function updateCameraPanel(vision) {
