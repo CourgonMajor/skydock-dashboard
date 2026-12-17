@@ -272,6 +272,34 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
     </div>
   </section>
   <section class="card">
+  <div class="section-head">
+    <div class="label">Camera overview</div>
+    <span id="cameraOverviewStatus" class="badge warn">WAITING</span>
+  </div>
+
+  <div class="status-list">
+    <div class="status-item">
+      <span class="status-name">Top camera</span>
+      <span id="overviewTopCamera" class="badge warn">UNKNOWN</span>
+    </div>
+
+    <div class="status-item">
+      <span class="status-name">Bottom camera</span>
+      <span id="overviewBottomCamera" class="badge warn">UNKNOWN</span>
+    </div>
+
+    <div class="status-item">
+      <span class="status-name">Bullseye reference</span>
+      <span id="overviewBullseye" class="badge warn">UNKNOWN</span>
+    </div>
+  </div>
+
+  <div class="camera-note">
+    Camera detection and reference availability. These indicators
+    do not represent calibrated landing-position measurements.
+  </div>
+</section>
+  <section class="card">
     <button id="technicalToggle" class="technical-toggle"
           type="button" aria-expanded="false">
     <span>Technical Details</span>
@@ -773,6 +801,42 @@ function updateCameraFreshness(vision) {
 
   updateStatus("topCameraFreshness", vision.top_frame_age);
   updateStatus("bottomCameraFreshness", vision.bottom_frame_age);
+    // Update the normal-view camera overview.
+  const topFresh =
+    typeof vision.top_frame_age === "number" &&
+    vision.top_frame_age <= 1.5;
+
+  const bottomFresh =
+    typeof vision.bottom_frame_age === "number" &&
+    vision.bottom_frame_age <= 1.5;
+
+  setBadge(
+    "overviewTopCamera",
+    topFresh ? "FRESH" : "STALE / UNKNOWN",
+    topFresh ? "good" : "warn"
+  );
+
+  setBadge(
+    "overviewBottomCamera",
+    bottomFresh ? "FRESH" : "STALE / UNKNOWN",
+    bottomFresh ? "good" : "warn"
+  );
+
+  const referenceLocked = vision.pad_reference_locked === true;
+
+  setBadge(
+    "overviewBullseye",
+    referenceLocked ? "LOCKED" : "NOT LOCKED",
+    referenceLocked ? "good" : "warn"
+  );
+
+  const camerasReady = topFresh && bottomFresh;
+
+  setBadge(
+    "cameraOverviewStatus",
+    camerasReady ? "CAMERAS REPORTING" : "CHECK CAMERAS",
+    camerasReady ? "good" : "warn"
+  );
 }
 function updateSystemHealth(data) {
   const vision = data.vision || {};
