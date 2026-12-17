@@ -374,8 +374,6 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
     decoded marker. This panel provides observations only.
   </div>
 </section>
-</div>
-  </section>
 
 <!-- Measurement history: technical details only -->
 <section class="card">
@@ -416,10 +414,11 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
 </section>
 
 </div>
+</section>
 
 <section class="card">
-    <div class="section-head">
-      <div class="label">Landing pad layout</div>
+  <div class="section-head">
+    <div class="label">Landing pad layout</div>
 
 <svg viewBox="0 0 400 400" role="img" aria-label="Top-down illustration of the SKYDOCK landing pad and camera mounting assembly">
   <!-- Landing pad -->
@@ -890,6 +889,7 @@ function updateDashboard(data) {
 
   $("warning").className = "warning-text";
 }
+
 function refreshFreshness() {
   if (lastUpdateMs === null) {
     setConnection();
@@ -900,11 +900,32 @@ function refreshFreshness() {
 
   setConnection();
 
+  if (listenerError) {
+    return;
+  }
+
   if (age > 5) {
+    // The combined Firebase feed has stopped updating.
+    setHealth("healthTop", "STALE", "bad");
+    setHealth("healthBottom", "STALE", "bad");
+    setHealth("healthUltrasonic", "STALE", "bad");
+    setHealth("healthLevers", "STALE", "bad");
+
+    setBadge("topCameraFreshness", "STALE", "bad");
+    setBadge("bottomCameraFreshness", "STALE", "bad");
+
+    setHealth("overallHealth", "DATA STALE", "bad");
+
     $("warning").textContent =
-      "Data is delayed. Displayed readings may be old.";
+      "No recent updates received. Displayed readings may be outdated.";
+
+    $("warning").className = "warning-text alert";
+  } else if (lastData) {
+    // Restore individual statuses when fresh updates resume.
+    updateSystemHealth(lastData);
   }
 }
+
 
 signInAnonymously(auth)
   .then(() => {
