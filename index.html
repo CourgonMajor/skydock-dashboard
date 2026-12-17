@@ -585,7 +585,7 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
   <div class="section-head">
     <div class="label">Landing pad layout</div>
  </div>
-<svg viewBox="0 0 400 400" role="img" aria-label="Top-down illustration of the SKYDOCK landing pad and camera mounting assembly">
+<svg viewBox="0 0 400 400" style="display:block;width:100%;max-width:320px;margin:0 auto;" role="img" aria-label="Top-down illustration of the SKYDOCK landing pad and camera mounting assembly"></svg>
   <!-- Landing pad -->
   <rect x="25" y="20" width="350" height="350"
         rx="12" fill="#b58b62" stroke="#d6b48e" stroke-width="3"/>
@@ -883,7 +883,7 @@ function updatePadDiagram(visible, x = 0, y = 0, tone = "info") {
   // Scale relative to the 150 mm nominal pad radius and clamp inside the pad.
   const scale = 65 / 150;
   const px = Math.min(360, Math.max(40, 200 + x * scale));
-  const py = Math.min(355, Math.max(35, 195 + y * scale));
+  const py = Math.min(355, Math.max(35, 195 - y * scale));
 
   const colours = {
     good: { fill: "#70e0a0", ring: "rgba(112,224,160,0.22)" },
@@ -940,16 +940,19 @@ function updateGuidanceCard(vision, validOffset, x, y) {
   }
 
   // Relative thresholds based on approximate image-offset magnitude (not physical distance).
-  const axisThreshold = 6;
+// Relative thresholds aligned to approximate bullseye ring radii
+  // (inner white ~80, black ring ~115, outer white ~150; uncalibrated image units).
+  const axisThreshold = 15;
   const magnitude = Math.hypot(x, y);
 
   let ew = "Centred";
   if (x > axisThreshold) ew = "East";
   else if (x < -axisThreshold) ew = "West";
 
+  // Inverted Y sign to match the physical camera orientation.
   let ns = "Centred";
-  if (y > axisThreshold) ns = "South";
-  else if (y < -axisThreshold) ns = "North";
+  if (y > axisThreshold) ns = "North";
+  else if (y < -axisThreshold) ns = "South";
 
   const compass =
     ns === "Centred" && ew === "Centred"
@@ -960,20 +963,19 @@ function updateGuidanceCard(vision, validOffset, x, y) {
       ? ns
       : `${ns}-${ew}`;
 
-  // 5-step relative magnitude bar (0 = centred, 5 = large relative offset).
+  // 5-step relative magnitude bar (0 = centred, 5 = outside bullseye).
   const level =
     magnitude <= axisThreshold
       ? 0
-      : magnitude <= 20
+      : magnitude <= 45
       ? 1
-      : magnitude <= 40
+      : magnitude <= 80
       ? 2
-      : magnitude <= 65
+      : magnitude <= 115
       ? 3
-      : magnitude <= 95
+      : magnitude <= 150
       ? 4
       : 5;
-
   const levelNames = ["Centred", "Tiny", "Small", "Moderate", "Large", "Very large"];
   $("guidanceDirection").textContent = compass;
   $("guidanceLevelText").textContent = `${levelNames[level]} (${level}/5)`;
