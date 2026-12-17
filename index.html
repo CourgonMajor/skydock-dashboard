@@ -1168,7 +1168,20 @@ $("technicalToggle").addEventListener("click", () => {
   $("technicalToggle").setAttribute("aria-expanded", String(isOpening));
   $("technicalArrow").textContent = isOpening ? "－" : "＋";
 });
-
+setInterval(async () => {
+  try {
+    const res = await fetch("http://localhost:8765/data");
+    if (!res.ok) return;
+    const data = await res.json();
+    listenerError = false;
+    firebaseConnected = true;
+    updateDashboard(data);
+    lastUpdateMs = Date.now();
+    refreshFreshness();
+  } catch (err) {
+    // ignores errors if the Python script isn't running
+  }
+}, 50);
 setInterval(refreshFreshness, 1000);
 </script>
 </body>
