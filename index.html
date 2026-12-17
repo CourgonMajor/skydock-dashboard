@@ -380,37 +380,7 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
     physical distances. They are technical observations only.
   </div>
 </section>
-<section class="card">
-  <div class="section-head">
-    <div class="label">Top camera observations</div>
-    <span id="cameraStatus" class="badge warn">WAITING</span>
-  </div>
 
-  <div class="camera-status">
-    <span>Marker 4 detection</span>
-    <span id="markerStatus" class="badge warn">WAITING</span>
-  </div>
-
-  <div class="camera-status">
-    <span>Detection method</span>
-    <strong id="detectionMethod">--</strong>
-  </div>
-
-  <div class="camera-status">
-    <span>Bullseye reference</span>
-    <span id="referenceStatus" class="badge warn">UNKNOWN</span>
-  </div>
-
-  <div class="camera-status">
-    <span>Measurement trend</span>
-    <span id="trendStatus" class="badge warn">COLLECTING</span>
-  </div>
-
-  <div class="camera-note">
-    Camera detection and measurement status. These observations
-    do not provide calibrated landing-position guidance.
-  </div>
-</section>
 <!-- Measurement history: technical details only -->
 <section class="card">
   <div class="section-head">
@@ -556,7 +526,37 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
       Waiting for sensor data.
     </div>
   </section>
+<section class="card">
+  <div class="section-head">
+    <div class="label">Top camera observations</div>
+    <span id="cameraStatus" class="badge warn">WAITING</span>
+  </div>
 
+  <div class="camera-status">
+    <span>Marker 4 detection</span>
+    <span id="markerStatus" class="badge warn">WAITING</span>
+  </div>
+
+  <div class="camera-status">
+    <span>Detection method</span>
+    <strong id="detectionMethod">--</strong>
+  </div>
+
+  <div class="camera-status">
+    <span>Bullseye reference</span>
+    <span id="referenceStatus" class="badge warn">UNKNOWN</span>
+  </div>
+
+  <div class="camera-status">
+    <span>Measurement trend</span>
+    <span id="trendStatus" class="badge warn">COLLECTING</span>
+  </div>
+
+  <div class="camera-note">
+    Camera detection and measurement status. These are monitoring
+    observations, not calibrated landing-position guidance.
+  </div>
+</section>
   <p class="footnote">
     SKYDOCK is a monitoring prototype. Height is a sensor-to-surface
     measurement and may not represent absolute drone height. The diagram
