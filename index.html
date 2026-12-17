@@ -323,18 +323,9 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
 
   <section class="card">
   <div class="section-head">
-  <div class="label">System health</div>
-  <span class="badge warn" id="overallHealth">CHECKING</span>
-</div>
-  <div class="health-row">
-  <span>Top camera feed</span>
-  <span id="topCameraFreshness" class="badge warn">CHECKING</span>
-</div>
-
-<div class="health-row">
-  <span>Bottom camera feed</span>
-  <span id="bottomCameraFreshness" class="badge warn">CHECKING</span>
-</div>
+    <div class="label">System health</div>
+    <span class="badge warn" id="overallHealth">CHECKING</span>
+  </div>
 
   <div class="status-list">
     <div class="status-item">
@@ -472,7 +463,7 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
 <section class="card">
   <div class="section-head">
     <div class="label">Landing pad layout</div>
-
+ </div>
 <svg viewBox="0 0 400 400" role="img" aria-label="Top-down illustration of the SKYDOCK landing pad and camera mounting assembly">
   <!-- Landing pad -->
   <rect x="25" y="20" width="350" height="350"
@@ -662,8 +653,8 @@ function updateOverallHealth() {
     $("healthUltrasonic").textContent === "READING OK",
     $("healthLevers").textContent === "4 STATES RECEIVED",
     $("healthFirebase").textContent === "OK",
-    $("topCameraFreshness").textContent.startsWith("FRESH"),
-    $("bottomCameraFreshness").textContent.startsWith("FRESH")
+    $("overviewTopCamera").textContent === "FRESH",
+    $("overviewBottomCamera").textContent === "FRESH"
   ];
 
   const allReporting = requiredStatuses.every(Boolean);
