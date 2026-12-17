@@ -102,6 +102,22 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
   line-height: 1.55;
 }
 .caution { margin-top: 9px; color: var(--yellow); font-size: 12px; line-height: 1.5; }
+.health-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: var(--card-soft);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.health-row .badge {
+  flex-shrink: 0;
+}
 .status-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .status-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 10px; background: var(--card-soft); }
 .status-name { min-width: 0; color: var(--muted); font-size: 13px; }
@@ -312,12 +328,12 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
 </div>
   <div class="health-row">
   <span>Top camera feed</span>
-  <span id="topCameraFreshness" class="status-badge">CHECKING</span>
+  <span id="topCameraFreshness" class="badge warn">CHECKING</span>
 </div>
 
 <div class="health-row">
   <span>Bottom camera feed</span>
-  <span id="bottomCameraFreshness" class="status-badge">CHECKING</span>
+  <span id="bottomCameraFreshness" class="badge warn">CHECKING</span>
 </div>
 
   <div class="status-list">
@@ -977,7 +993,7 @@ function refreshFreshness() {
     return;
   }
 
-  if (age > 5) {
+    if (age > 5) {
     // The combined Firebase feed has stopped updating.
     setHealth("healthTop", "STALE", "bad");
     setHealth("healthBottom", "STALE", "bad");
@@ -986,6 +1002,11 @@ function refreshFreshness() {
 
     setBadge("topCameraFreshness", "STALE", "bad");
     setBadge("bottomCameraFreshness", "STALE", "bad");
+
+    // Update Camera Overview as well.
+    setBadge("overviewTopCamera", "STALE", "bad");
+    setBadge("overviewBottomCamera", "STALE", "bad");
+    setBadge("cameraOverviewStatus", "DATA STALE", "bad");
 
     setHealth("overallHealth", "DATA STALE", "bad");
 
@@ -1021,6 +1042,13 @@ signInAnonymously(auth)
 ].forEach(id => setHealth(id, "UNKNOWN", "warn"));
 
 setHealth("overallHealth", "NO DATA", "warn");
+setBadge("topCameraFreshness", "UNKNOWN", "warn");
+setBadge("bottomCameraFreshness", "UNKNOWN", "warn");
+
+setBadge("overviewTopCamera", "UNKNOWN", "warn");
+setBadge("overviewBottomCamera", "UNKNOWN", "warn");
+setBadge("overviewBullseye", "UNKNOWN", "warn");
+setBadge("cameraOverviewStatus", "WAITING FOR DATA", "warn");
         offsetHistory = [];
 
         $("cameraX").textContent = "--";
