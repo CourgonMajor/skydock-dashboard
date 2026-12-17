@@ -724,6 +724,7 @@ let offsetHistory = [];
 
 function setBadge(id, text, tone = "warn") {
   const element = $(id);
+  if (!element) return;
   element.textContent = text;
   element.className = `badge ${tone}`;
 }
@@ -992,7 +993,6 @@ function updateCameraPanel(vision) {
 
         offsetHistory = [];
     renderMeasurementChart();
-    updateGuidanceCard(vision, true, x, y);
 
     setBadge("cameraStatus", "NO MEASUREMENT", "warn");
     setBadge("trendStatus", "UNAVAILABLE", "warn");
@@ -1012,11 +1012,12 @@ function updateCameraPanel(vision) {
   const magnitude = Math.sqrt(x * x + y * y);
 
   offsetHistory.push(magnitude);
-
-  if (offsetHistory.length > 8) {
+if (offsetHistory.length > 8) {
     offsetHistory.shift();
   }
-renderMeasurementChart();
+  renderMeasurementChart();
+  updateGuidanceCard(vision, true, x, y);
+  // Wait until enough readings have arrived.
   // Wait until enough readings have arrived.
   if (offsetHistory.length < 6) {
     setBadge("trendStatus", "COLLECTING", "warn");
