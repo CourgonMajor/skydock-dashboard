@@ -526,7 +526,14 @@ let lastValidTopOffset = null;
 let lastValidTopTime = null;
 let bottomLastSeenTime = null;
 let bottomHistory = [];
+// Tune these to your actual drone resting on the pad
+const LANDED_HEIGHT_MAX_CM = 10;     // Set ~2 cm above your resting ultrasonic reading
+const HEIGHT_STABLE_TOL_CM = 1.5;    // Max allowed bounce while resting
+const TOP_STABLE_TOL_MM = 5.0;       // Max allowed X/Y drift while resting
+const LANDED_HOLD_MS = 2000;         // Must stay still this long to confirm touchdown
 
+let touchdownSamples = [];           // Stores recent { t, h, x, y }
+let landedSinceMs = null;
 // Tune using the "Latest" magnitude in Technical Details -> Camera measurement history
 const DIRECTION_SCALE = {
   centred: 15,
@@ -859,7 +866,67 @@ function setAction(badgeText, tone, title, detail) {
     tone === "info" ? "var(--blue)"  : "var(--yellow)";
   $("actionDetail").textContent = detail;
 }
+function checkSensorTouchdown(data, heightCm) {
+  const vision = data.vision || {};
+  const now = Date.now();
 
+  const topFresh =
+    typeof vision.top_frame_age === "number" &&
+    Number.isFinite(vision.top_frame_age) &&
+    vision.top_frame_age <= 1.5;
+  const topOffset = vision.top_offset_mm;
+  const hasTop =
+    topFresh &&
+    vision.top_found === true &&
+    Array.isArray(topOffset) &&
+    topOffset.length >= 2 &&
+    Number.isFinite(topOffset[0]) &&
+    Number.isFinite(topOffset[1]);
+
+  if (heightCm === null || heightCm > LANDED_HEIGHT_MAX_CM) {
+    touchdownSamples = [];
+    landedSinceMs = null;
+    return { landed: false, progressMs: 0, reason: "" };
+  }
+
+  touchdownSamples.push({
+    t: now,
+    h: heightCm,
+    x: hasTop ? Number(topOffset[0]) : null,
+    y: hasTop ? Number(topOffset[1]) : null
+  });
+
+  // Keep only the last 2.5 seconds of samples
+  touchdownSamples = touchdownSamples.filter(s => now - s.t <= LANDED_HOLD_MS + 500);
+  if (touchdownSamples.length < 3) {
+    return { landed: false, progressMs: 0, reason: "Checking stability…" };
+  }
+
+  const heights = touchdownSamples.map(s => s.h);
+  const heightSpread = Math.max(...heights) - Math.min(...heights);
+
+  const topPoints = touchdownSamples.filter(s => s.x !== null && s.y !== null);
+  let topSteady = true;
+  if (topPoints.length >= 2) {
+    const xSpread = Math.max(...topPoints.map(s => s.x)) - Math.min(...topPoints.map(s => s.x));
+    const ySpread = Math.max(...topPoints.map(s => s.y)) - Math.min(...topPoints.map(s => s.y));
+    topSteady = Math.hypot(xSpread, ySpread) <= TOP_STABLE_TOL_MM;
+  }
+
+  if (heightSpread <= HEIGHT_STABLE_TOL_CM && topSteady) {
+    if (landedSinceMs === null) landedSinceMs = now;
+    const heldMs = now - landedSinceMs;
+    return {
+      landed: heldMs >= LANDED_HOLD_MS,
+      progressMs: heldMs,
+      reason: `Steady at ${heightCm.toFixed(1)} cm`
+    };
+  }
+
+  // Still moving or bouncing
+  landedSinceMs = null;
+  return { landed: false, progressMs: 0, reason: "Still settling…" };
+}
 function updateLandingAction(data) {
   const vision = data.vision || {};
   const bottomFresh = typeof vision.bottom_frame_age === "number" && Number.isFinite(vision.bottom_frame_age) && vision.bottom_frame_age <= 1.5;
@@ -874,6 +941,26 @@ function updateLandingAction(data) {
 
   if (allPressed) {
     setAction("LANDED", "good", "Touchdown complete", "All 4 microlevers are pressed.");
+    return;
+  }
+  // Virtual touchdown using ultrasonic height + camera stillness
+  const virtualLanding = checkSensorTouchdown(data, heightCm);
+  if (virtualLanding.landed) {
+    setAction(
+      "LANDED",
+      "good",
+      "Touchdown confirmed (sensors)",
+      `${virtualLanding.reason} and motionless for ${(LANDED_HOLD_MS / 1000).toFixed(1)} s.`
+    );
+    return;
+  }
+  if (virtualLanding.progressMs > 0) {
+    setAction(
+      "SETTLING",
+      "good",
+      "Hold steady — confirming landing",
+      `${virtualLanding.reason} (${(virtualLanding.progressMs / 1000).toFixed(1)} / ${(LANDED_HOLD_MS / 1000).toFixed(1)} s)`
+    );
     return;
   }
   if (anyPressed) {
