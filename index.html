@@ -388,9 +388,8 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
         </div>
       </div>
 
-      <div class="camera-note">
-        These are approximate camera-image measurements, not calibrated
-        physical distances. They are technical observations only.
+<div class="camera-note" id="cameraMainNote">
+        Waiting for top camera telemetry…
       </div>
     </section>
 
@@ -530,9 +529,28 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
     <span id="referenceStatus" class="badge warn">UNKNOWN</span>
   </div>
 
+<div class="camera-status">
+    <span>Top camera frame age</span>
+    <span id="topCameraFreshness" class="badge warn">UNKNOWN</span>
+  </div>
+
   <div class="camera-status">
-    <span>Measurement trend</span>
-    <span id="trendStatus" class="badge warn">COLLECTING</span>
+    <span>Bottom camera frame age</span>
+    <span id="bottomCameraFreshness" class="badge warn">UNKNOWN</span>
+  </div>
+
+  <div class="camera-status">
+    <span>Last valid offset</span>
+    <strong id="lastValidOffset">None received</strong>
+  </div>
+
+  <div class="camera-status">
+    <span>Top camera diagnostic</span>
+    <strong id="topDiagnostic" style="text-align:right;font-size:12px;">Waiting for data</strong>
+  </div>
+
+  <div class="camera-note" id="visionPayloadCheck" style="font-family:monospace;font-size:11px;word-break:break-word;">
+    Fields received in vision: none
   </div>
 
   <div class="camera-note">
@@ -731,6 +749,8 @@ let firebaseConnected = false;
 let listenerError = false;
 
 let offsetHistory = [];
+let lastValidTopOffset = null;
+let lastValidTopTime = null;
 // Tune these 5 values using the "Latest" magnitude shown under Camera measurement history
 // when holding the drone at each ring on your landing pad.
 const DIRECTION_SCALE = {
@@ -1029,9 +1049,51 @@ const level =
     updatePadDiagram(true, x, y, "info");
   }
 }
-function updateCameraPanel(vision) {
-  const offset = vision.top_offset_mm;
+function diagnoseTopCamera(vision, validOffset) {
+  const keys = Object.keys(vision || {});
+  if (keys.length === 0) {
+    return "No vision object received from Firebase (check if Python script is running).";
+  }
+  const hasTopFields =
+    "top_found" in vision ||
+    "top_frame_age" in vision ||
+    "top_offset_mm" in vision ||
+    "top_detection_method" in vision;
 
+  if (!hasTopFields) {
+    return "vision node exists, but contains no top-camera fields.";
+  }
+  if (typeof vision.top_frame_age !== "number" || !Number.isFinite(vision.top_frame_age)) {
+    return "Top camera frame age missing — camera feed may not be publishing.";
+  }
+  if (vision.top_frame_age > 1.5) {
+    return `Top camera frame is stale (${vision.top_frame_age.toFixed(2)}s old).`;
+  }
+  if (vision.pad_reference_locked !== true) {
+    return "Top camera is live, waiting for bullseye lock (keep camera steady).";
+  }
+  if (vision.top_found !== true) {
+    return "Top camera is live and locked, but Marker 4 is not currently visible.";
+  }
+  if (!validOffset) {
+    return "Marker 4 detected, but top_offset_mm is missing or invalid.";
+  }
+  return "Top camera sending live offset measurements.";
+}
+
+function updateCameraPanel(vision) {
+  const safeVision = vision && typeof vision === "object" ? vision : {};
+  const visionKeys = Object.keys(safeVision);
+
+  // Show exact fields arriving in Firebase so missing keys are obvious.
+  const payloadEl = $("visionPayloadCheck");
+  if (payloadEl) {
+    payloadEl.textContent = visionKeys.length
+      ? `Fields received in vision: ${visionKeys.join(", ")}`
+      : "Fields received in vision: none";
+  }
+
+  const offset = safeVision.top_offset_mm;
   const validOffset =
     Array.isArray(offset) &&
     offset.length >= 2 &&
@@ -1039,54 +1101,78 @@ function updateCameraPanel(vision) {
     Number.isFinite(offset[1]);
 
   // Marker detection
-  if (vision.top_found === true) {
+  if (safeVision.top_found === true) {
     setBadge("markerStatus", "DETECTED", "good");
-  } else {
+  } else if (safeVision.top_found === false) {
     setBadge("markerStatus", "NOT DETECTED", "bad");
+  } else {
+    setBadge("markerStatus", "NO DATA", "warn");
   }
 
   // Detection method
-  const method = String(vision.top_detection_method || "Unknown");
-  $("detectionMethod").textContent = method;
+  $("detectionMethod").textContent = String(safeVision.top_detection_method || "Not reported");
 
   // Bullseye reference
-  if (vision.pad_reference_locked === true) {
+  if (safeVision.pad_reference_locked === true) {
     setBadge("referenceStatus", "LOCKED", "good");
-  } else {
+  } else if (safeVision.pad_reference_locked === false) {
     setBadge("referenceStatus", "NOT LOCKED", "warn");
+  } else {
+    setBadge("referenceStatus", "NO DATA", "warn");
+  }
+
+  // Live diagnostic message
+  const diagnostic = diagnoseTopCamera(safeVision, validOffset);
+  if ($("topDiagnostic")) $("topDiagnostic").textContent = diagnostic;
+
+  // Format last valid offset if we have seen one this session
+  const lastEl = $("lastValidOffset");
+  if (lastEl) {
+    if (lastValidTopOffset && lastValidTopTime) {
+      const secsAgo = Math.floor((Date.now() - lastValidTopTime) / 1000);
+      lastEl.textContent =
+        `X ${lastValidTopOffset.x.toFixed(1)}, Y ${lastValidTopOffset.y.toFixed(1)} (${secsAgo}s ago)`;
+    } else {
+      lastEl.textContent = "None received";
+    }
   }
 
   // Offset values
-  if (!validOffset || vision.top_found !== true) {
+  if (!validOffset || safeVision.top_found !== true) {
     $("cameraX").textContent = "--";
     $("cameraY").textContent = "--";
-renderMeasurementChart();
+    if ($("cameraMainNote")) $("cameraMainNote").textContent = diagnostic;
 
+    renderMeasurementChart();
     setBadge("cameraStatus", "NO MEASUREMENT", "warn");
     setBadge("trendStatus", "UNAVAILABLE", "warn");
-    updateGuidanceCard(vision, false, NaN, NaN);
+    updateGuidanceCard(safeVision, false, NaN, NaN);
     return;
   }
 
   const x = Number(offset[0]);
   const y = Number(offset[1]);
+  lastValidTopOffset = { x, y };
+  lastValidTopTime = Date.now();
 
   $("cameraX").textContent = x.toFixed(1);
   $("cameraY").textContent = y.toFixed(1);
+  if ($("cameraMainNote")) {
+    $("cameraMainNote").textContent =
+      "Approximate camera-image measurements, not calibrated physical distances.";
+  }
 
   setBadge("cameraStatus", "DATA RECEIVED", "good");
 
   // Store the magnitude of recent measurements.
   const magnitude = Math.sqrt(x * x + y * y);
-
   offsetHistory.push(magnitude);
-if (offsetHistory.length > 25) {
+  if (offsetHistory.length > 25) {
     offsetHistory.shift();
   }
   renderMeasurementChart();
-  updateGuidanceCard(vision, true, x, y);
-  // Wait until enough readings have arrived.
-  // Wait until enough readings have arrived.
+  updateGuidanceCard(safeVision, true, x, y);
+
   if (offsetHistory.length < 6) {
     setBadge("trendStatus", "COLLECTING", "warn");
     return;
@@ -1094,15 +1180,9 @@ if (offsetHistory.length > 25) {
 
   const older = offsetHistory.slice(0, 3);
   const recent = offsetHistory.slice(-3);
-
-  const average = values =>
-    values.reduce((sum, value) => sum + value, 0) / values.length;
-
-  const oldAverage = average(older);
-  const newAverage = average(recent);
-
-  const difference = newAverage - oldAverage;
-  const threshold = Math.max(1.5, oldAverage * 0.15);
+  const average = values => values.reduce((sum, v) => sum + v, 0) / values.length;
+  const difference = average(recent) - average(older);
+  const threshold = Math.max(1.5, average(older) * 0.15);
 
   if (difference > threshold) {
     setBadge("trendStatus", "INCREASING", "warn");
@@ -1111,7 +1191,6 @@ if (offsetHistory.length > 25) {
   } else {
     setBadge("trendStatus", "STABLE", "good");
   }
-  
 }
 function updateCameraFreshness(vision) {
   function updateStatus(id, age) {
