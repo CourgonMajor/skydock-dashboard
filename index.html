@@ -1103,6 +1103,8 @@ signInAnonymously(auth)
     setConnection();
 
     onValue(ref(db, "skydock"), snapshot => {
+      if (lastUpdateMs && Date.now() - lastUpdateMs < 1000) return;
+      
       listenerError = false;
       firebaseConnected = true;
       const data = snapshot.val();
