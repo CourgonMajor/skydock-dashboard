@@ -603,6 +603,12 @@ let offsetHistory = [];
 
 function setBadge(id, text, tone = "warn") {
   const element = $(id);
+
+  if (!element) {
+    console.warn(`Missing HTML element: ${id}`);
+    return;
+  }
+
   element.textContent = text;
   element.className = `badge ${tone}`;
 }
@@ -815,8 +821,6 @@ function updateCameraFreshness(vision) {
     }
   }
 
-  updateStatus("topCameraFreshness", vision.top_frame_age);
-  updateStatus("bottomCameraFreshness", vision.bottom_frame_age);
     // Update the normal-view camera overview.
   const topFresh =
     typeof vision.top_frame_age === "number" &&
