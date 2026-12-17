@@ -209,6 +209,18 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
     grid-template-columns: 1fr;
   }
 }
+#measurementChart {
+  display: block;
+  width: 100%;
+  max-height: 180px;
+  margin-top: 14px;
+  border-radius: 10px;
+  background: var(--card-soft);
+}
+
+#measurementSummary {
+  font-variant-numeric: tabular-nums;
+}
 .technical-toggle {
   width: 100%;
   display: flex;
@@ -363,11 +375,51 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
   </div>
 </section>
 </div>
-  <section class="card">
+  </section>
+
+<!-- Measurement history: technical details only -->
+<section class="card">
+  <div class="section-head">
+    <div class="label">Camera measurement history</div>
+    <span class="badge info">RECENT READINGS</span>
+  </div>
+
+  <div class="camera-note">
+    Recent changes in the approximate camera measurement magnitude.
+    This is an observation of image data, not a calibrated physical measurement.
+  </div>
+
+  <svg id="measurementChart"
+       viewBox="0 0 320 110"
+       width="100%"
+       role="img"
+       aria-label="Graph of recent camera measurement magnitudes">
+
+    <line x1="10" y1="90" x2="310" y2="90"
+          stroke="#84939e" stroke-width="1"/>
+
+    <line x1="10" y1="10" x2="10" y2="90"
+          stroke="#84939e" stroke-width="1"/>
+
+    <polyline id="measurementLine"
+              points=""
+              fill="none"
+              stroke="#8cc8ff"
+              stroke-width="3"
+              stroke-linecap="round"
+              stroke-linejoin="round"/>
+  </svg>
+
+  <div class="camera-note" id="measurementSummary">
+    Waiting for enough camera measurements.
+  </div>
+</section>
+
+</div>
+
+<section class="card">
     <div class="section-head">
       <div class="label">Landing pad layout</div>
-      <span class="badge warn">ILLUSTRATIVE</span>
-    </div>
 
 <svg viewBox="0 0 400 400" role="img" aria-label="Top-down illustration of the SKYDOCK landing pad and camera mounting assembly">
   <!-- Landing pad -->
@@ -552,22 +604,22 @@ function setConnection() {
 }
 
 function updateOverallHealth() {
-  const ids = [
-    "healthTop",
-    "healthBottom",
-    "healthUltrasonic",
-    "healthLevers",
-    "healthFirebase"
+  const requiredStatuses = [
+    $("healthTop").textContent !== "UNKNOWN",
+    $("healthBottom").textContent !== "UNKNOWN",
+    $("healthUltrasonic").textContent === "READING OK",
+    $("healthLevers").textContent === "4 STATES RECEIVED",
+    $("healthFirebase").textContent === "OK",
+    $("topCameraFreshness").textContent.startsWith("FRESH"),
+    $("bottomCameraFreshness").textContent.startsWith("FRESH")
   ];
 
-  const states = ids.map(id => $(id).textContent);
+  const allReporting = requiredStatuses.every(Boolean);
 
-  if (states.every(state => state === "OK")) {
-    setHealth("overallHealth", "ALL REPORTING", "good");
-  } else if (states.includes("UNKNOWN")) {
-    setHealth("overallHealth", "INCOMPLETE", "warn");
+  if (allReporting) {
+    setHealth("overallHealth", "ALL SOURCES REPORTING", "good");
   } else {
-    setHealth("overallHealth", "CHECK REQUIRED", "warn");
+    setHealth("overallHealth", "CHECK DATA", "warn");
   }
 }
 
@@ -594,6 +646,34 @@ function getImagePosition(x, y) {
 
   return `In the camera image, marker 4 appears ${horizontal} and ${vertical} relative to the bullseye centre.`;
 }
+function renderMeasurementChart() {
+  const line = $("measurementLine");
+  const summary = $("measurementSummary");
+
+  if (offsetHistory.length === 0) {
+    line.setAttribute("points", "");
+    summary.textContent =
+      "Waiting for camera measurements.";
+    return;
+  }
+
+  const maximum = Math.max(...offsetHistory, 1) * 1.15;
+
+  const points = offsetHistory.map((value, index) => {
+    const x = 10 + (index / Math.max(1, offsetHistory.length - 1)) * 300;
+    const y = 90 - (value / maximum) * 75;
+
+    return `${x},${y}`;
+  });
+
+  line.setAttribute("points", points.join(" "));
+
+  const latest = offsetHistory[offsetHistory.length - 1];
+
+  summary.textContent =
+    `Latest reported magnitude: ${latest.toFixed(1)} (approximate image estimate).`;
+}
+
 function updateCameraPanel(vision) {
   const offset = vision.top_offset_mm;
 
@@ -626,7 +706,8 @@ function updateCameraPanel(vision) {
     $("cameraX").textContent = "--";
     $("cameraY").textContent = "--";
 
-    offsetHistory = [];
+        offsetHistory = [];
+    renderMeasurementChart();
 
     setBadge("cameraStatus", "NO MEASUREMENT", "warn");
     setBadge("trendStatus", "UNAVAILABLE", "warn");
@@ -649,7 +730,7 @@ function updateCameraPanel(vision) {
   if (offsetHistory.length > 8) {
     offsetHistory.shift();
   }
-
+renderMeasurementChart();
   // Wait until enough readings have arrived.
   if (offsetHistory.length < 6) {
     setBadge("trendStatus", "COLLECTING", "warn");
