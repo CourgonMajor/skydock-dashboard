@@ -367,6 +367,17 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
       Waiting for sensor data.
     </div>
   </section> 
+  <section class="card" aria-label="Bottom camera landing action">
+  <div class="section-head">
+    <div class="label">Landing action · Marker 5</div>
+    <span id="actionBadge" class="badge warn">HOLD</span>
+  </div>
+
+  <div id="actionTitle" class="status-title">Waiting for sensors</div>
+  <div id="actionDetail" class="status-sub">
+    Keep the drone steady until the bottom camera and height sensor report live data.
+  </div>
+</section>
   <div class="camera-pair">
     <section class="card">
       <div class="section-head">
@@ -1314,6 +1325,116 @@ function updateBottomCameraPanel(vision) {
     diagEl.textContent = diagnoseBottomCamera(safeVision, fresh);
   }
 }
+function updateLandingAction(data) {
+  const vision = data.vision || {};
+  const bottomFresh =
+    typeof vision.bottom_frame_age === "number" &&
+    Number.isFinite(vision.bottom_frame_age) &&
+    vision.bottom_frame_age <= 1.5;
+
+  const heightCm =
+    data.distance_cm != null && Number.isFinite(Number(data.distance_cm))
+      ? Number(data.distance_cm)
+      : null;
+
+  const switches = Array.isArray(data.switches) ? data.switches : [];
+  const anyPressed = switches.some(s => s && s.pressed === true);
+  const allPressed =
+    GPIO_PINS.every(pin =>
+      switches.some(s => Number(s.gpio) === pin && s.pressed === true)
+    );
+
+  const offset = vision.bottom_offset_px;
+  const hasOffset =
+    Array.isArray(offset) &&
+    offset.length >= 2 &&
+    Number.isFinite(offset[0]) &&
+    Number.isFinite(offset[1]);
+  const pxDist = hasOffset ? Math.hypot(offset[0], offset[1]) : null;
+
+  const setAction = (badgeText, tone, title, detail) => {
+    setBadge("actionBadge", badgeText, tone);
+    const titleEl = $("actionTitle");
+    const detailEl = $("actionDetail");
+    if (titleEl) {
+      titleEl.textContent = title;
+      titleEl.style.color =
+        tone === "good" ? "var(--green)" :
+        tone === "bad"  ? "var(--red)"   :
+        tone === "info" ? "var(--blue)"  : "var(--yellow)";
+    }
+    if (detailEl) detailEl.textContent = detail;
+  };
+
+  // 1. Touchdown detection (microlevers take priority)
+  if (allPressed) {
+    setAction("LANDED", "good", "Touchdown complete", "All 4 microlevers are pressed.");
+    return;
+  }
+  if (anyPressed) {
+    setAction("CONTACT", "warn", "Partial contact — level out", "One or more microlevers are pressed, but not all 4.");
+    return;
+  }
+
+  // 2. Camera feed check
+  if (!bottomFresh) {
+    setAction("HOLD", "bad", "HOLD — Bottom camera stale", "Waiting for a fresh frame from the Marker 5 camera.");
+    return;
+  }
+
+  // 3. Marker 5 not in view yet
+  if (vision.bottom_found !== true) {
+    setAction(
+      "MOVE IN",
+      "warn",
+      "Move over the pad",
+      "Marker 5 is not in the bottom camera's view yet. Use the Relative direction card above to line up."
+    );
+    return;
+  }
+
+  // 4. Marker 5 visible, check how centered it is (tune 80 px to your camera view)
+  if (pxDist !== null && pxDist > 80) {
+    setAction(
+      "ADJUST",
+      "warn",
+      "Hold height & center over Marker 5",
+      `Marker 5 is visible but ${pxDist.toFixed(0)} px off-center. Center it before going lower.`
+    );
+    return;
+  }
+
+  // 5. Aligned — guide vertical movement using ultrasonic height
+  if (heightCm === null) {
+    setAction(
+      "ALIGNED",
+      "info",
+      "Aligned — check height sensor",
+      "Marker 5 is centered, but ultrasonic height is unavailable."
+    );
+  } else if (heightCm > 35) {
+    setAction(
+      "DESCEND",
+      "info",
+      "Go down slowly",
+      `Aligned over Marker 5 at ${heightCm.toFixed(1)} cm. Descend slowly while watching alignment.`
+    );
+  } else if (heightCm > 12) {
+    setAction(
+      "FINAL",
+      "good",
+      "Final descent — slow down",
+      `Aligned over Marker 5 at ${heightCm.toFixed(1)} cm. Ease down carefully until microlevers trigger.`
+    );
+  } else {
+    setAction(
+      "TOUCHDOWN",
+      "good",
+      "Almost down — settle gently",
+      `Very close to the pad (${heightCm.toFixed(1)} cm). Keep steady until all 4 levers press.`
+    );
+  }
+}
 function updateCameraFreshness(vision) {
   function updateStatus(id, age) {
     if (typeof age !== "number" || !Number.isFinite(age)) {
@@ -1474,6 +1595,7 @@ function updateDashboard(data) {
   const vision = data.vision || {};
   updateCameraPanel(vision);
   updateBottomCameraPanel(vision);
+  updateLandingAction(data);
 
   // System message
   const warning = String(vision.warning || "");
@@ -1499,6 +1621,10 @@ function refreshFreshness() {
   }
 
     if (age > 5) {
+      setBadge("actionBadge", "STALE", "bad");
+    $("actionTitle").textContent = "HOLD — Data stale";
+    $("actionTitle").style.color = "var(--red)";
+    $("actionDetail").textContent = "No recent Firebase updates received.";
     // The combined Firebase feed has stopped updating.
     setHealth("healthTop", "STALE", "bad");
     setHealth("healthBottom", "STALE", "bad");
