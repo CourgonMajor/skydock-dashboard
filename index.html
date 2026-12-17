@@ -225,6 +225,86 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
     grid-template-columns: 1fr;
   }
 }
+.camera-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  align-items: stretch;
+}
+
+.camera-pair > .card {
+  display: flex;
+  flex-direction: column;
+}
+
+.direction-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.direction-label {
+  font-size: clamp(22px, 4vw, 30px);
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.direction-steps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.step-bar {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--card-soft);
+  border: 1px solid var(--border);
+}
+
+.step-bar.active-low { background: var(--green); border-color: var(--green); }
+.step-bar.active-mid { background: var(--yellow); border-color: var(--yellow); }
+.step-bar.active-high { background: var(--red); border-color: var(--red); }
+
+.direction-axis-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.direction-pill {
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: var(--card-soft);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.direction-pill strong {
+  display: block;
+  margin-top: 2px;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.direction-disclaimer {
+  margin-top: auto;
+  padding-top: 10px;
+  color: var(--subtle);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+@media (max-width: 720px) {
+  .camera-pair {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
 #measurementChart {
   display: block;
   width: 100%;
@@ -287,31 +367,72 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
       Waiting for sensor data.
     </div>
   </section> 
-  <section class="card">
-  <div class="section-head">
-    <div class="label">Raw camera measurements</div>
-    <span class="badge info">TECHNICAL DATA</span>
-  </div>
+  <div class="camera-pair">
+    <section class="card">
+      <div class="section-head">
+        <div class="label">Raw camera measurements</div>
+        <span class="badge info">TECHNICAL DATA</span>
+      </div>
 
-  <div class="camera-grid">
-    <div class="camera-metric">
-      <div class="label">Image X offset</div>
-      <div class="value" id="cameraX">--</div>
-      <div class="unit">Approximate image estimate</div>
-    </div>
+      <div class="camera-grid">
+        <div class="camera-metric">
+          <div class="label">Image X offset</div>
+          <div class="value" id="cameraX">--</div>
+          <div class="unit">Approximate image estimate</div>
+        </div>
 
-    <div class="camera-metric">
-      <div class="label">Image Y offset</div>
-      <div class="value" id="cameraY">--</div>
-      <div class="unit">Approximate image estimate</div>
-    </div>
-  </div>
+        <div class="camera-metric">
+          <div class="label">Image Y offset</div>
+          <div class="value" id="cameraY">--</div>
+          <div class="unit">Approximate image estimate</div>
+        </div>
+      </div>
 
-  <div class="camera-note">
-    These are approximate camera-image measurements, not calibrated
-    physical distances. They are technical observations only.
+      <div class="camera-note">
+        These are approximate camera-image measurements, not calibrated
+        physical distances. They are technical observations only.
+      </div>
+    </section>
+
+    <section class="card" aria-label="Relative visual direction indicator">
+      <div class="section-head">
+        <div class="label">Relative direction</div>
+        <span id="guidanceBadge" class="badge warn">WAITING</span>
+      </div>
+
+      <div class="direction-main">
+        <div id="guidanceDirection" class="direction-label">--</div>
+        <div id="guidanceLevelText" class="unit">No scale</div>
+      </div>
+
+      <div class="direction-steps" aria-hidden="true">
+        <span class="step-bar" id="step1"></span>
+        <span class="step-bar" id="step2"></span>
+        <span class="step-bar" id="step3"></span>
+        <span class="step-bar" id="step4"></span>
+        <span class="step-bar" id="step5"></span>
+      </div>
+
+      <div class="direction-axis-row">
+        <div class="direction-pill">
+          East / West
+          <strong id="guidanceEW">--</strong>
+        </div>
+        <div class="direction-pill">
+          North / South
+          <strong id="guidanceNS">--</strong>
+        </div>
+      </div>
+
+      <div id="guidanceMessage" class="camera-note">
+        Waiting for marker 4 and bullseye reference.
+      </div>
+
+      <div class="direction-disclaimer">
+        Visual indicator only · HOLD active · Not calibrated or validated flight guidance.
+      </div>
+    </section>
   </div>
-</section>
   <section class="card">
     <button id="technicalToggle" class="technical-toggle"
           type="button" aria-expanded="false">
@@ -603,12 +724,6 @@ let offsetHistory = [];
 
 function setBadge(id, text, tone = "warn") {
   const element = $(id);
-
-  if (!element) {
-    console.warn(`Missing HTML element: ${id}`);
-    return;
-  }
-
   element.textContent = text;
   element.className = `badge ${tone}`;
 }
@@ -722,7 +837,127 @@ function renderMeasurementChart() {
   summary.textContent =
     `Latest reported magnitude: ${latest.toFixed(1)} (approximate image estimate).`;
 }
+function setGuidanceSteps(level) {
+  const toneClass =
+    level >= 4 ? "active-high" : level >= 2 ? "active-mid" : "active-low";
 
+  for (let i = 1; i <= 5; i++) {
+    const bar = $("step" + i);
+    bar.className = "step-bar" + (i <= level ? ` ${toneClass}` : "");
+  }
+}
+
+function resetGuidanceCard(badgeText, tone, directionText, message) {
+  setBadge("guidanceBadge", badgeText, tone);
+  $("guidanceDirection").textContent = directionText;
+  $("guidanceLevelText").textContent = "Relative scale";
+  $("guidanceEW").textContent = "--";
+  $("guidanceNS").textContent = "--";
+  $("guidanceMessage").textContent = message;
+  setGuidanceSteps(0);
+}
+
+function updateGuidanceCard(vision, validOffset, x, y) {
+  const topFresh =
+    typeof vision.top_frame_age === "number" &&
+    Number.isFinite(vision.top_frame_age) &&
+    vision.top_frame_age <= 1.5;
+
+  if (vision.pad_reference_locked !== true) {
+    resetGuidanceCard(
+      "NO LOCK",
+      "warn",
+      "Unavailable",
+      "Bullseye reference is not locked yet."
+    );
+    return;
+  }
+
+  if (vision.top_found !== true || !validOffset) {
+    resetGuidanceCard(
+      "MISSING",
+      "bad",
+      "No reading",
+      "Marker 4 offset is missing."
+    );
+    return;
+  }
+
+  if (!topFresh) {
+    resetGuidanceCard(
+      "STALE",
+      "bad",
+      "Outdated",
+      "Top camera frame is stale. Hold position."
+    );
+    return;
+  }
+
+  // Relative thresholds based on approximate image-offset magnitude (not physical distance).
+  const axisThreshold = 6;
+  const magnitude = Math.hypot(x, y);
+
+  let ew = "Centred";
+  if (x > axisThreshold) ew = "East";
+  else if (x < -axisThreshold) ew = "West";
+
+  let ns = "Centred";
+  if (y > axisThreshold) ns = "South";
+  else if (y < -axisThreshold) ns = "North";
+
+  const compass =
+    ns === "Centred" && ew === "Centred"
+      ? "Centred"
+      : ns === "Centred"
+      ? ew
+      : ew === "Centred"
+      ? ns
+      : `${ns}-${ew}`;
+
+  // 5-step relative magnitude bar (0 = centred, 5 = large relative offset).
+  const level =
+    magnitude <= axisThreshold
+      ? 0
+      : magnitude <= 20
+      ? 1
+      : magnitude <= 40
+      ? 2
+      : magnitude <= 65
+      ? 3
+      : magnitude <= 95
+      ? 4
+      : 5;
+
+  const levelNames = ["Centred", "Tiny", "Small", "Moderate", "Large", "Very large"];
+  $("guidanceDirection").textContent = compass;
+  $("guidanceLevelText").textContent = `${levelNames[level]} (${level}/5)`;
+  $("guidanceEW").textContent = ew;
+  $("guidanceNS").textContent = ns;
+  setGuidanceSteps(level);
+
+  // Flag stability & verification state.
+  const recent = offsetHistory.slice(-4);
+  const spread =
+    recent.length >= 4 ? Math.max(...recent) - Math.min(...recent) : 0;
+
+  if (vision.top_verified !== true) {
+    setBadge("guidanceBadge", "UNCERTAIN", "warn");
+    $("guidanceMessage").textContent =
+      "Marker 4 is optically tracked (not ArUco-decoded). Treat direction as uncertain.";
+  } else if (spread > 15) {
+    setBadge("guidanceBadge", "UNSTABLE", "warn");
+    $("guidanceMessage").textContent =
+      "Recent readings are fluctuating. Wait for a steadier visual reading.";
+  } else if (level === 0) {
+    setBadge("guidanceBadge", "CENTRED", "good");
+    $("guidanceMessage").textContent =
+      "Marker 4 appears close to the bullseye centre in the image.";
+  } else {
+    setBadge("guidanceBadge", "VISUAL OFFSET", "info");
+    $("guidanceMessage").textContent =
+      `Marker 4 appears ${compass.toLowerCase()} of centre (relative level ${level}/5).`;
+  }
+}
 function updateCameraPanel(vision) {
   const offset = vision.top_offset_mm;
 
@@ -757,9 +992,11 @@ function updateCameraPanel(vision) {
 
         offsetHistory = [];
     renderMeasurementChart();
+    updateGuidanceCard(vision, true, x, y);
 
     setBadge("cameraStatus", "NO MEASUREMENT", "warn");
     setBadge("trendStatus", "UNAVAILABLE", "warn");
+    updateGuidanceCard(vision, false, NaN, NaN);
     return;
   }
 
@@ -821,6 +1058,8 @@ function updateCameraFreshness(vision) {
     }
   }
 
+  updateStatus("topCameraFreshness", vision.top_frame_age);
+  updateStatus("bottomCameraFreshness", vision.bottom_frame_age);
     // Update the normal-view camera overview.
   const topFresh =
     typeof vision.top_frame_age === "number" &&
@@ -1002,7 +1241,12 @@ function refreshFreshness() {
     setBadge("overviewTopCamera", "STALE", "bad");
     setBadge("overviewBottomCamera", "STALE", "bad");
     setBadge("cameraOverviewStatus", "DATA STALE", "bad");
-
+      resetGuidanceCard(
+      "STALE",
+      "bad",
+      "Outdated",
+      "No recent Firebase updates received."
+    );
     setHealth("overallHealth", "DATA STALE", "bad");
 
     $("warning").textContent =
@@ -1054,6 +1298,12 @@ setBadge("cameraOverviewStatus", "WAITING FOR DATA", "warn");
         setBadge("markerStatus", "WAITING", "warn");
         setBadge("referenceStatus", "UNKNOWN", "warn");
         setBadge("trendStatus", "COLLECTING", "warn");
+        resetGuidanceCard(
+          "WAITING",
+          "warn",
+          "--",
+          "Waiting for marker 4 and bullseye reference."
+        );
 
         lastData = null;
         lastUpdateMs = null;
