@@ -272,34 +272,6 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
     </div>
   </section>
   <section class="card">
-  <div class="section-head">
-    <div class="label">Camera overview</div>
-    <span id="cameraOverviewStatus" class="badge warn">WAITING</span>
-  </div>
-
-  <div class="status-list">
-    <div class="status-item">
-      <span class="status-name">Top camera</span>
-      <span id="overviewTopCamera" class="badge warn">UNKNOWN</span>
-    </div>
-
-    <div class="status-item">
-      <span class="status-name">Bottom camera</span>
-      <span id="overviewBottomCamera" class="badge warn">UNKNOWN</span>
-    </div>
-
-    <div class="status-item">
-      <span class="status-name">Bullseye reference</span>
-      <span id="overviewBullseye" class="badge warn">UNKNOWN</span>
-    </div>
-  </div>
-
-  <div class="camera-note">
-    Camera detection and reference availability. These indicators
-    do not represent calibrated landing-position measurements.
-  </div>
-</section>
-  <section class="card">
     <button id="technicalToggle" class="technical-toggle"
           type="button" aria-expanded="false">
     <span>Technical Details</span>
@@ -355,11 +327,38 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
     They do not certify that the hardware is fully functional.
   </div>
 </section>
+ <section class="card">
+  <div class="section-head">
+    <div class="label">Camera overview</div>
+    <span id="cameraOverviewStatus" class="badge warn">WAITING</span>
+  </div>
 
+  <div class="status-list">
+    <div class="status-item">
+      <span class="status-name">Top camera</span>
+      <span id="overviewTopCamera" class="badge warn">UNKNOWN</span>
+    </div>
+
+    <div class="status-item">
+      <span class="status-name">Bottom camera</span>
+      <span id="overviewBottomCamera" class="badge warn">UNKNOWN</span>
+    </div>
+
+    <div class="status-item">
+      <span class="status-name">Bullseye reference</span>
+      <span id="overviewBullseye" class="badge warn">UNKNOWN</span>
+    </div>
+  </div>
+
+  <div class="camera-note">
+    Camera detection and reference availability. These indicators
+    do not represent calibrated landing-position measurements. aaa
+  </div>
+</section>
 <section class="card">
   <div class="section-head">
-    <div class="label">Top camera observations</div>
-    <span id="cameraStatus" class="badge warn">WAITING</span>
+    <div class="label">Raw camera measurements</div>
+    <span class="badge info">TECHNICAL DATA</span>
   </div>
 
   <div class="camera-grid">
@@ -374,6 +373,17 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
       <div class="value" id="cameraY">--</div>
       <div class="unit">Approximate image estimate</div>
     </div>
+  </div>
+
+  <div class="camera-note">
+    These are approximate camera-image measurements, not calibrated
+    physical distances. They are technical observations only.
+  </div>
+</section>
+<section class="card">
+  <div class="section-head">
+    <div class="label">Top camera observations</div>
+    <span id="cameraStatus" class="badge warn">WAITING</span>
   </div>
 
   <div class="camera-status">
@@ -397,12 +407,10 @@ h1 { margin: 0; font-size: 28px; letter-spacing: .5px; }
   </div>
 
   <div class="camera-note">
-    These are approximate camera-image measurements, not calibrated
-    physical distances. A tracked marker is not the same as a freshly
-    decoded marker. This panel provides observations only.
+    Camera detection and measurement status. These observations
+    do not provide calibrated landing-position guidance.
   </div>
 </section>
-
 <!-- Measurement history: technical details only -->
 <section class="card">
   <div class="section-head">
