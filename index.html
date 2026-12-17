@@ -901,8 +901,8 @@ function updatePadDiagram(visible, x = 0, y = 0, tone = "info") {
   // Centre of the bullseye in the SVG is (200, 195); outer circle radius is 65.
   // Scale relative to the 150 mm nominal pad radius and clamp inside the pad.
   const scale = 65 / 150;
-  const px = Math.min(360, Math.max(40, 200 + x * scale));
-  const py = Math.min(355, Math.max(35, 195 - y * scale));
+  const px = Math.min(360, Math.max(40, 200 - x * scale));
+  const py = Math.min(355, Math.max(35, 195 + y * scale));
 
   const colours = {
     good: { fill: "#70e0a0", ring: "rgba(112,224,160,0.22)" },
@@ -966,13 +966,12 @@ const axisThreshold = DIRECTION_SCALE.centred;
   const magnitude = Math.hypot(x, y);
 
   let ew = "Centred";
-  if (x > axisThreshold) ew = "East";
-  else if (x < -axisThreshold) ew = "West";
+  if (x > axisThreshold) ew = "West";
+  else if (x < -axisThreshold) ew = "East";
 
-  // Inverted Y sign to match the physical camera orientation.
   let ns = "Centred";
-  if (y > axisThreshold) ns = "North";
-  else if (y < -axisThreshold) ns = "South";
+  if (y > axisThreshold) ns = "South";
+  else if (y < -axisThreshold) ns = "North";
 
   const compass =
     ns === "Centred" && ew === "Centred"
