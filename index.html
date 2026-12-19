@@ -1170,7 +1170,7 @@ $("technicalToggle").addEventListener("click", () => {
 });
 setInterval(async () => {
   try {
-    const res = await fetch("/data");
+    const res = await fetch("/data", { cache: "no-store" });
     if (!res.ok) return;
     const data = await res.json();
     listenerError = false;
@@ -1181,7 +1181,7 @@ setInterval(async () => {
   } catch (err) {
     // ignores errors if the Python script isn't running
   }
-}, 50);
+}, 500);
 setInterval(refreshFreshness, 1000);
 </script>
 </body>
